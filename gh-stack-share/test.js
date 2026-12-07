@@ -100,7 +100,7 @@ assert.ok(sized.html.includes("<i>#7</i> +1,003 −15"));
 console.log("ok (diffstat)");
 
 // Jira keys come out of titles
-assert.equal(stripJira("feat(portal): connect a terminal [MST-19530]"), "feat(portal): connect a terminal");
+assert.equal(stripJira("feat(portal): connect a terminal [MST-12345]"), "feat(portal): connect a terminal");
 assert.equal(stripJira("[MST-1] fix: a"), "fix: a");
 assert.equal(stripJira("MST-1: fix: a"), "fix: a");
 assert.equal(stripJira("fix: thing (AB-12)"), "fix: thing");

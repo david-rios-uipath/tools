@@ -34,8 +34,8 @@ Right-click the extension → **Options** (or the Details page in
   with the trunk row.
 - **Show pull request numbers** — off by default. Check it to append each pull
   request number to its line.
-- **Remove Jira keys from titles** — on by default. Drops `[MST-19530]`,
-  `(MST-19530)` and a leading `MST-19530:` from each title.
+- **Remove Jira keys from titles** — on by default. Drops `[MST-XXXXX]`,
+  `(MST-XXXXX)` and a leading `MST-XXXXX:` from each title.
 
 ## Test
 

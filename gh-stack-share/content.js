@@ -13,7 +13,7 @@ const STATUS_EMOJI = {
 const escapeHtml = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const escapeAttr = (s) => escapeHtml(s).replace(/"/g, "&quot;");
 
-// "[MST-19530]" / "(MST-19530)" anywhere, or a leading "MST-19530:" / "MST-19530 ".
+// "[MST-XXXXX]" / "(MST-XXXXX)" anywhere, or a leading "MST-XXXXX:" / "MST-XXXXX ".
 // Bare keys mid-title stay, so names like "UTF-8" survive.
 const JIRA_KEY = /\s*[[(][A-Z][A-Z0-9]+-\d+[\])]|^[A-Z][A-Z0-9]+-\d+:?\s+/g;
 const stripJira = (title) => title.replace(JIRA_KEY, "").trim();
