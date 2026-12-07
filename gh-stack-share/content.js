@@ -13,10 +13,16 @@ const STATUS_EMOJI = {
 const escapeHtml = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const escapeAttr = (s) => escapeHtml(s).replace(/"/g, "&quot;");
 
-const label = (row) => row.title || row.branch || `#${row.number}`;
+// "[MST-19530]" / "(MST-19530)" anywhere, or a leading "MST-19530:" / "MST-19530 ".
+// Bare keys mid-title stay, so names like "UTF-8" survive.
+const JIRA_KEY = /\s*[[(][A-Z][A-Z0-9]+-\d+[\])]|^[A-Z][A-Z0-9]+-\d+:?\s+/g;
+const stripJira = (title) => title.replace(JIRA_KEY, "").trim();
 
-// Rows arrive trunk-first. A stack is linear, so each row is the sole child of
-// the one before it: indentation grows by one level per row.
+const label = (row) => row.title || row.branch || `#${row.number}`;
+const diffFor = (row) => (row.diff ? ` +${row.diff.added.toLocaleString("en-US")} −${row.diff.deleted.toLocaleString("en-US")}` : "");
+
+// Rows arrive top-of-stack first, matching the modal. A stack is linear, so
+// indentation grows by one level per row.
 
 /** Monospace tree for the plain-text flavor, where the glyphs line up. */
 function indentFor(i) {
@@ -38,6 +44,7 @@ function renderText(rows, heading, showNumbers) {
     let line = `${indentFor(i)}${STATUS_EMOJI[row.status] || STATUS_EMOJI.none} ${label(row)}`;
     if (row.isTrunk) line += " (trunk)";
     if (row.number && showNumbers) line += ` #${row.number}`;
+    line += diffFor(row);
     if (row.url) line += `  ·  ${row.url}`;
     lines.push(line);
   });
@@ -54,13 +61,15 @@ function renderHtml(rows, heading, showNumbers) {
     } else {
       const linked = row.url ? `<a href="${escapeAttr(row.url)}">${name}</a>` : name;
       line += row.number && showNumbers ? `${linked} <i>#${row.number}</i>` : linked;
+      line += diffFor(row);
     }
     lines.push(line);
   });
   return lines.join("<br>\n");
 }
 
-function buildSummary(rows, heading, { showNumbers = false } = {}) {
+function buildSummary(rows, heading, { showNumbers = false, stripJiraKeys = false } = {}) {
+  if (stripJiraKeys) rows = rows.map((row) => ({ ...row, title: stripJira(row.title || "") }));
   return {
     text: renderText(rows, heading, showNumbers),
     html: renderHtml(rows, heading, showNumbers),
@@ -72,7 +81,7 @@ function buildSummary(rows, heading, { showNumbers = false } = {}) {
 // Read eagerly and kept in sync, so the click handler stays synchronous and
 // keeps its user activation for the clipboard write.
 
-const settings = { includeTrunk: false, showPrNumbers: false };
+const settings = { includeTrunk: false, showPrNumbers: false, stripJiraKeys: true };
 
 if (typeof chrome !== "undefined" && chrome.storage) {
   chrome.storage.sync.get(settings, (stored) => Object.assign(settings, stored));
@@ -114,7 +123,7 @@ function statusFromIconClass(hint) {
 
 const svgClass = (el) => (el ? String(el.className.baseVal || el.className || "") : "");
 
-/** Reads the modal top-down (top of stack first) and returns rows trunk-first. */
+/** Reads the modal top-down: top of stack first, trunk last. */
 function scrapeRows(overlay) {
   const rows = [];
 
@@ -153,52 +162,64 @@ function scrapeRows(overlay) {
     });
   }
 
-  return rows.reverse();
+  return rows;
 }
 
-// --- Approval state ---------------------------------------------------------
+// --- Approval and diff size --------------------------------------------------
 //
-// The modal carries no review state, so each open PR's hovercard partial
-// (~5 KB) is fetched on click. Its review badge is a success-colored check
-// octicon when the PR is approved, and a dot or comment octicon otherwise.
+// The modal carries neither, so each PR's data is fetched:
+// - approval: the hovercard partial (~5 KB) has a success-colored check octicon
+// - diff size: the PR page's own diffstat JSON
 
 // Keyed by PR path. Populated when the modal opens so the ~480 ms of parallel
 // fetches is spent while the user is reading the stack, not after they click.
-// ponytail: cache lives for the page load — an approval landing mid-session
+// ponytail: cache lives for the page load — an approval or push landing mid-session
 // won't show until reload.
-const approvalCache = new Map();
+const fetchCache = new Map();
 
-function isApproved(prPath) {
-  if (!approvalCache.has(prPath)) {
-    approvalCache.set(
-      prPath,
-      fetch(`${prPath}/hovercard`, { headers: { "x-requested-with": "XMLHttpRequest" } })
-        .then((res) => (res.ok ? res.text() : ""))
-        .then((html) => {
-          const doc = new DOMParser().parseFromString(html, "text/html");
-          return Boolean(doc.querySelector(".octicon-check.color-fg-success"));
-        })
-        // An unreachable hovercard leaves the PR as plain open rather than
-        // blocking the copy.
-        .catch(() => false),
+// A failed fetch resolves to `fallback` so one bad PR never blocks the copy.
+function cachedFetch(url, headers, parse, fallback) {
+  if (!fetchCache.has(url)) {
+    fetchCache.set(
+      url,
+      fetch(url, { headers: { "x-requested-with": "XMLHttpRequest", ...headers } })
+        .then((res) => (res.ok ? res.text() : Promise.reject()))
+        .then(parse)
+        .catch(() => fallback),
     );
   }
-  return approvalCache.get(prPath);
+  return fetchCache.get(url);
 }
 
-const openPrPaths = (rows) =>
-  rows.filter((row) => row.status === "open" && row.url).map((row) => new URL(row.url).pathname);
+const isApproved = (prPath) =>
+  cachedFetch(`${prPath}/hovercard`, {}, (html) =>
+    Boolean(new DOMParser().parseFromString(html, "text/html").querySelector(".octicon-check.color-fg-success")),
+  false);
 
-function prefetchApprovals(rows) {
-  for (const path of openPrPaths(rows)) isApproved(path);
+// Same endpoint the PR page uses for its +/- header badge.
+const diffstat = (prPath) =>
+  cachedFetch(`${prPath}/page_data/diffstat`, { accept: "application/json" }, (json) => {
+    const { linesAdded, linesDeleted } = JSON.parse(json).diffstat;
+    return { added: linesAdded, deleted: linesDeleted };
+  }, null);
+
+const prPath = (row) => new URL(row.url).pathname;
+
+function prefetch(rows) {
+  for (const row of rows) {
+    if (!row.url) continue;
+    diffstat(prPath(row));
+    if (row.status === "open") isApproved(prPath(row));
+  }
 }
 
-async function withApprovals(rows) {
+async function enrich(rows) {
   await Promise.all(
     rows
-      .filter((row) => row.status === "open" && row.url)
+      .filter((row) => row.url)
       .map(async (row) => {
-        if (await isApproved(new URL(row.url).pathname)) row.status = "approved";
+        row.diff = await diffstat(prPath(row));
+        if (row.status === "open" && (await isApproved(prPath(row)))) row.status = "approved";
       }),
   );
   return rows;
@@ -280,9 +301,9 @@ function onShareClick(event) {
     setLabel(btn, "Copying\u2026");
     btn.innerHTML = icon(ICON_SPINNER, "sync", SPIN_CLASS);
   }, 150);
-  const summary = withApprovals(visible).then((enriched) => {
+  const summary = enrich(visible).then((enriched) => {
     clearTimeout(pending);
-    return buildSummary(enriched, heading, { showNumbers: settings.showPrNumbers });
+    return buildSummary(enriched, heading, { showNumbers: settings.showPrNumbers, stripJiraKeys: settings.stripJiraKeys });
   });
   const blob = (type, pick) =>
     summary.then((s) => new Blob([pick(s)], { type }));
@@ -321,7 +342,7 @@ function inject(overlay) {
   installSpinnerStyle();
   actions.insertBefore(makeButton(actions.querySelector("button")), actions.firstChild);
 
-  prefetchApprovals(scrapeRows(overlay));
+  prefetch(scrapeRows(overlay));
 }
 
 function init() {
@@ -335,5 +356,5 @@ function init() {
 if (typeof document !== "undefined" && document.body) init();
 
 if (typeof module !== "undefined") {
-  module.exports = { buildSummary, statusFromIconClass, indentFor, htmlIndentFor, STATUS_EMOJI };
+  module.exports = { buildSummary, stripJira, statusFromIconClass, indentFor, htmlIndentFor, STATUS_EMOJI };
 }

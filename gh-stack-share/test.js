@@ -1,6 +1,6 @@
 // Run: node test.js
 const assert = require("assert");
-const { buildSummary, statusFromIconClass, indentFor, htmlIndentFor } = require("./content.js");
+const { buildSummary, stripJira, statusFromIconClass, indentFor, htmlIndentFor } = require("./content.js");
 
 assert.equal(statusFromIconClass("octicon octicon-git-merge"), "merged");
 assert.equal(statusFromIconClass("octicon-git-pull-request-draft"), "draft");
@@ -87,3 +87,28 @@ assert.ok(
   !buildSummary([{ number: "9", branch: "a", title: "t", url: "https://x/pull/9", status: "open" }], "H").text.includes("#9 "),
 );
 console.log("ok (numbers default off)");
+
+
+// diff size goes after the number, before the link, in both flavors
+const sized = buildSummary(
+  [{ number: "7", branch: "a", title: "t", url: "https://x/pull/7", status: "open", diff: { added: 1003, deleted: 15 } }],
+  "H",
+  { showNumbers: true },
+);
+assert.ok(sized.text.includes("🟢 t #7 +1,003 −15  ·  https://x/pull/7"));
+assert.ok(sized.html.includes("<i>#7</i> +1,003 −15"));
+console.log("ok (diffstat)");
+
+// Jira keys come out of titles
+assert.equal(stripJira("feat(portal): connect a terminal [MST-19530]"), "feat(portal): connect a terminal");
+assert.equal(stripJira("[MST-1] fix: a"), "fix: a");
+assert.equal(stripJira("MST-1: fix: a"), "fix: a");
+assert.equal(stripJira("fix: thing (AB-12)"), "fix: thing");
+assert.equal(stripJira("fix: decode UTF-8 names"), "fix: decode UTF-8 names");
+console.log("ok (jira)");
+
+// the summary only strips Jira keys when asked
+const jiraRow = [{ number: "1", branch: "a", title: "fix: a [MST-1]", url: "https://x/pull/1", status: "open" }];
+assert.ok(buildSummary(jiraRow, "H").text.includes("fix: a [MST-1]"));
+assert.ok(buildSummary(jiraRow, "H", { stripJiraKeys: true }).text.includes("🟢 fix: a  ·"));
+console.log("ok (jira option)");
