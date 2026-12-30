@@ -30,7 +30,7 @@ def record(args, state):
         raise ValueError("Live recording requires macOS or Linux.")
     if not (ROOT / "node_modules/ws").exists():
         raise ValueError(
-            f"Install the local relay dependency with npm ci --prefix {ROOT}"
+            f"Install the local relay dependency with bun install --frozen-lockfile --cwd {ROOT}"
         )
     uip, node = require("uip"), require("node")
     if not 1 <= args.port <= 65535:

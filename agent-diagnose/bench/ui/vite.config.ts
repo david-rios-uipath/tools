@@ -10,7 +10,7 @@ const api = "http://127.0.0.1:47700";
 const keyFile = `${homedir()}/.config/agent-bench/ui-key`;
 const key = existsSync(keyFile) ? readFileSync(keyFile, "utf8").trim() : "";
 
-// Starts the bench server for `npm run dev` unless one is already on 47700, and stops it on exit.
+// Starts the bench server for `bun run dev` unless one is already on 47700, and stops it on exit.
 function benchServer() {
   return {
     name: "bench-server",
