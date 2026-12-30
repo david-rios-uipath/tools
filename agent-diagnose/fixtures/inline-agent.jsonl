@@ -1,0 +1,62 @@
+{"type": "user", "timestamp": "2026-01-01T00:00:00.000+00:00", "message": {"content": "add an inline agent and an end node"}, "sessionId": "example", "cwd": "/tmp/uip-agent-example"}
+{"type": "assistant", "timestamp": "2026-01-01T00:00:01.233+00:00", "message": {"content": [{"type": "thinking"}]}, "thinkingDurationMs": 241}
+{"type": "assistant", "timestamp": "2026-01-01T00:00:01.483+00:00", "message": {"content": [{"type": "tool_use", "id": "call-1", "name": "Skill", "input": {"skill": "uipath:uipath-maestro-flow"}}]}, "toolInputStreamMs": 246}
+{"type": "user", "timestamp": "2026-01-01T00:00:01.713+00:00", "message": {"content": [{"type": "tool_result", "tool_use_id": "call-1", "content": "Fixture output for call-1"}]}}
+{"type": "assistant", "timestamp": "2026-01-01T00:00:03.486+00:00", "message": {"content": [{"type": "tool_use", "id": "call-2", "name": "Bash", "input": {"command": "ls; cat references/inline-agent.md"}}]}, "toolInputStreamMs": 1094}
+{"type": "user", "timestamp": "2026-01-01T00:00:05.537+00:00", "message": {"content": [{"type": "tool_result", "tool_use_id": "call-2", "content": "Fixture output for call-2"}]}}
+{"type": "assistant", "timestamp": "2026-01-01T00:00:06.793+00:00", "message": {"content": [{"type": "thinking"}]}, "thinkingDurationMs": 746}
+{"type": "assistant", "timestamp": "2026-01-01T00:00:08.205+00:00", "message": {"content": [{"type": "tool_use", "id": "call-3", "name": "Bash", "input": {"command": "cat references/author.md"}}]}, "toolInputStreamMs": 1402}
+{"type": "user", "timestamp": "2026-01-01T00:00:08.897+00:00", "message": {"content": [{"type": "tool_result", "tool_use_id": "call-3", "content": "Fixture output for call-3"}]}}
+{"type": "assistant", "timestamp": "2026-01-01T00:00:10.299+00:00", "message": {"content": [{"type": "thinking"}]}, "thinkingDurationMs": 1005}
+{"type": "assistant", "timestamp": "2026-01-01T00:00:11.524+00:00", "message": {"content": [{"type": "tool_use", "id": "call-4", "name": "Bash", "input": {"command": "uip maestro flow decompile demo.flow -o demo.flow.ts && uip agent init ."}}]}, "toolInputStreamMs": 1216}
+{"type": "user", "timestamp": "2026-01-01T00:00:16.238+00:00", "message": {"content": [{"type": "tool_result", "tool_use_id": "call-4", "content": "Failed to initialize inline agent"}]}}
+{"type": "assistant", "timestamp": "2026-01-01T00:00:17.530+00:00", "message": {"content": [{"type": "tool_use", "id": "call-5", "name": "Bash", "input": {"command": "uip agent init . --inline-in-flow"}}]}, "toolInputStreamMs": 680}
+{"type": "user", "timestamp": "2026-01-01T00:00:19.172+00:00", "message": {"content": [{"type": "tool_result", "tool_use_id": "call-5", "content": "Fixture output for call-5"}]}}
+{"type": "assistant", "timestamp": "2026-01-01T00:00:20.864+00:00", "message": {"content": [{"type": "thinking"}]}, "thinkingDurationMs": 978}
+{"type": "assistant", "timestamp": "2026-01-01T00:00:24.376+00:00", "message": {"content": [{"type": "tool_use", "id": "call-6", "name": "Bash", "input": {"command": "python3 update-flow.py && uip maestro flow merge demo.flow.ts --original demo.flow"}}]}, "toolInputStreamMs": 3504}
+{"type": "user", "timestamp": "2026-01-01T00:00:26.314+00:00", "message": {"content": [{"type": "tool_result", "tool_use_id": "call-6", "content": "The change is NOT carried onto the original agent.json"}]}}
+{"type": "assistant", "timestamp": "2026-01-01T00:00:27.553+00:00", "message": {"content": [{"type": "thinking"}]}, "thinkingDurationMs": 474}
+{"type": "assistant", "timestamp": "2026-01-01T00:00:29.510+00:00", "message": {"content": [{"type": "tool_use", "id": "call-7", "name": "Bash", "input": {"command": "ls agent; cat agent/agent.json"}}]}, "toolInputStreamMs": 1947}
+{"type": "user", "timestamp": "2026-01-01T00:00:29.749+00:00", "message": {"content": [{"type": "tool_result", "tool_use_id": "call-7", "content": "Fixture output for call-7"}]}}
+{"type": "assistant", "timestamp": "2026-01-01T00:00:32.183+00:00", "message": {"content": [{"type": "thinking"}]}, "thinkingDurationMs": 1837}
+{"type": "assistant", "timestamp": "2026-01-01T00:00:32.938+00:00", "message": {"content": [{"type": "tool_use", "id": "call-8", "name": "Bash", "input": {"command": "uip maestro flow merge --help"}}]}, "toolInputStreamMs": 747}
+{"type": "user", "timestamp": "2026-01-01T00:00:33.288+00:00", "message": {"content": [{"type": "tool_result", "tool_use_id": "call-8", "content": "Fixture output for call-8"}]}}
+{"type": "assistant", "timestamp": "2026-01-01T00:00:35.086+00:00", "message": {"content": [{"type": "thinking"}]}, "thinkingDurationMs": 1042}
+{"type": "assistant", "timestamp": "2026-01-01T00:00:36.594+00:00", "message": {"content": [{"type": "tool_use", "id": "call-9", "name": "Bash", "input": {"command": "uip maestro flow merge demo.flow.ts --original demo.flow"}}]}, "toolInputStreamMs": 1500}
+{"type": "user", "timestamp": "2026-01-01T00:00:37.347+00:00", "message": {"content": [{"type": "tool_result", "tool_use_id": "call-9", "content": "flow-merge: demo.flow changed since demo.flow.ts was decompiled from it"}]}}
+{"type": "assistant", "timestamp": "2026-01-01T00:00:38.298+00:00", "message": {"content": [{"type": "thinking"}]}, "thinkingDurationMs": 548}
+{"type": "assistant", "timestamp": "2026-01-01T00:00:39.261+00:00", "message": {"content": [{"type": "tool_use", "id": "call-10", "name": "Bash", "input": {"command": "uip maestro flow decompile demo.flow"}}]}, "toolInputStreamMs": 957}
+{"type": "user", "timestamp": "2026-01-01T00:00:39.863+00:00", "message": {"content": [{"type": "tool_result", "tool_use_id": "call-10", "content": "Fixture output for call-10"}]}}
+{"type": "assistant", "timestamp": "2026-01-01T00:00:41.404+00:00", "message": {"content": [{"type": "thinking"}]}, "thinkingDurationMs": 1018}
+{"type": "assistant", "timestamp": "2026-01-01T00:00:44.211+00:00", "message": {"content": [{"type": "tool_use", "id": "call-11", "name": "Bash", "input": {"command": "python3 set-prompts.py && uip maestro flow merge demo.flow.ts --original demo.flow"}}]}, "toolInputStreamMs": 2798}
+{"type": "user", "timestamp": "2026-01-01T00:00:45.634+00:00", "message": {"content": [{"type": "tool_result", "tool_use_id": "call-11", "content": "flow-merge: wrote merged.flow (2 nodes, 1 edges)"}]}}
+{"type": "assistant", "timestamp": "2026-01-01T00:00:46.792+00:00", "message": {"content": [{"type": "thinking"}]}, "thinkingDurationMs": 521}
+{"type": "assistant", "timestamp": "2026-01-01T00:00:48.050+00:00", "message": {"content": [{"type": "tool_use", "id": "call-12", "name": "Bash", "input": {"command": "ls agent; diff baseline.json agent/agent.json"}}]}, "toolInputStreamMs": 1252}
+{"type": "user", "timestamp": "2026-01-01T00:00:48.315+00:00", "message": {"content": [{"type": "tool_result", "tool_use_id": "call-12", "content": "Fixture output for call-12"}]}}
+{"type": "assistant", "timestamp": "2026-01-01T00:00:50.388+00:00", "message": {"content": [{"type": "thinking"}]}, "thinkingDurationMs": 1525}
+{"type": "assistant", "timestamp": "2026-01-01T00:00:52.418+00:00", "message": {"content": [{"type": "tool_use", "id": "call-13", "name": "Bash", "input": {"command": "uip maestro flow merge demo.flow.ts --original demo.flow"}}]}, "toolInputStreamMs": 2026}
+{"type": "user", "timestamp": "2026-01-01T00:00:53.547+00:00", "message": {"content": [{"type": "tool_result", "tool_use_id": "call-13", "content": "flow-merge: wrote demo.flow (2 nodes, 1 edges)"}]}}
+{"type": "assistant", "timestamp": "2026-01-01T00:00:55.743+00:00", "message": {"content": [{"type": "thinking"}]}, "thinkingDurationMs": 1648}
+{"type": "assistant", "timestamp": "2026-01-01T00:00:56.713+00:00", "message": {"content": [{"type": "tool_use", "id": "call-14", "name": "Bash", "input": {"command": "grep -c hello demo.flow"}}]}, "toolInputStreamMs": 967}
+{"type": "user", "timestamp": "2026-01-01T00:00:56.865+00:00", "message": {"content": [{"type": "tool_result", "tool_use_id": "call-14", "content": "Fixture output for call-14"}]}}
+{"type": "assistant", "timestamp": "2026-01-01T00:00:58.336+00:00", "message": {"content": [{"type": "thinking"}]}, "thinkingDurationMs": 943}
+{"type": "assistant", "timestamp": "2026-01-01T00:00:59.695+00:00", "message": {"content": [{"type": "tool_use", "id": "call-15", "name": "Bash", "input": {"command": "python3 inspect-flow.py"}}]}, "toolInputStreamMs": 1357}
+{"type": "user", "timestamp": "2026-01-01T00:00:59.865+00:00", "message": {"content": [{"type": "tool_result", "tool_use_id": "call-15", "content": "Fixture output for call-15"}]}}
+{"type": "assistant", "timestamp": "2026-01-01T00:01:02.135+00:00", "message": {"content": [{"type": "thinking"}]}, "thinkingDurationMs": 1634}
+{"type": "assistant", "timestamp": "2026-01-01T00:01:04.298+00:00", "message": {"content": [{"type": "tool_use", "id": "call-16", "name": "Bash", "input": {"command": "python3 update-agent.py"}}]}, "toolInputStreamMs": 2153}
+{"type": "user", "timestamp": "2026-01-01T00:01:04.692+00:00", "message": {"content": [{"type": "tool_result", "tool_use_id": "call-16", "content": "Fixture output for call-16"}]}}
+{"type": "assistant", "timestamp": "2026-01-01T00:01:06.570+00:00", "message": {"content": [{"type": "thinking"}]}, "thinkingDurationMs": 1129}
+{"type": "assistant", "timestamp": "2026-01-01T00:01:09.077+00:00", "message": {"content": [{"type": "tool_use", "id": "call-17", "name": "Bash", "input": {"command": "uip maestro flow decompile demo.flow"}}]}, "toolInputStreamMs": 2500}
+{"type": "user", "timestamp": "2026-01-01T00:01:11.013+00:00", "message": {"content": [{"type": "tool_result", "tool_use_id": "call-17", "content": "Fixture output for call-17"}]}}
+{"type": "assistant", "timestamp": "2026-01-01T00:01:11.844+00:00", "message": {"content": [{"type": "thinking"}]}, "thinkingDurationMs": 424}
+{"type": "assistant", "timestamp": "2026-01-01T00:01:12.649+00:00", "message": {"content": [{"type": "tool_use", "id": "call-18", "name": "Bash", "input": {"command": "uip maestro flow validate demo.flow"}}]}, "toolInputStreamMs": 799}
+{"type": "assistant", "timestamp": "2026-01-01T00:01:12.950+00:00", "message": {"content": [{"type": "tool_use", "id": "call-19", "name": "ToolSearch", "input": {"query": "select:mcp__uip__list-issues"}}]}, "toolInputStreamMs": 293}
+{"type": "user", "timestamp": "2026-01-01T00:01:13.658+00:00", "message": {"content": [{"type": "tool_result", "tool_use_id": "call-18", "content": "Fixture output for call-18"}]}}
+{"type": "user", "timestamp": "2026-01-01T00:01:13.726+00:00", "message": {"content": [{"type": "tool_result", "tool_use_id": "call-19", "content": "Fixture output for call-19"}]}}
+{"type": "assistant", "timestamp": "2026-01-01T00:01:14.407+00:00", "message": {"content": [{"type": "tool_use", "id": "call-20", "name": "mcp__uip__list-issues", "input": {}}]}, "toolInputStreamMs": 89}
+{"type": "user", "timestamp": "2026-01-01T00:01:15.182+00:00", "message": {"content": [{"type": "tool_result", "tool_use_id": "call-20", "content": "You and the user changed the same values at nodes[agent].inputs.systemPrompt; editor values won."}]}}
+{"type": "assistant", "timestamp": "2026-01-01T00:01:16.082+00:00", "message": {"content": [{"type": "thinking"}]}, "thinkingDurationMs": 291}
+{"type": "assistant", "timestamp": "2026-01-01T00:01:17.777+00:00", "message": {"content": [{"type": "tool_use", "id": "call-21", "name": "Bash", "input": {"command": "python3 verify-nodes.py"}}]}, "toolInputStreamMs": 1692}
+{"type": "user", "timestamp": "2026-01-01T00:01:17.948+00:00", "message": {"content": [{"type": "tool_result", "tool_use_id": "call-21", "content": "Fixture output for call-21"}]}}
+{"type": "assistant", "timestamp": "2026-01-01T00:01:21.780+00:00", "message": {"content": [{"type": "thinking"}]}, "thinkingDurationMs": 3345}
+{"type": "system", "subtype": "turn_duration", "timestamp": "2026-01-01T00:01:21.994+00:00", "durationMs": 82033}

@@ -1,0 +1,48 @@
+# One side of a comparison. Build args pin every version; empty SKILLS means "what this CLI installs".
+FROM docker.io/library/node:22-bookworm-slim AS base
+ENV NPM_CONFIG_REGISTRY=https://npm.uipathsec.com/ NPM_CONFIG_UPDATE_NOTIFIER=false NPM_CONFIG_FUND=false NPM_CONFIG_AUDIT=false
+
+FROM base AS uip
+ARG UIP
+ARG SDK
+# Set for dev/alpha/beta builds, which only GitHub Packages has; the npmrc secret holds its token.
+ARG UIP_REGISTRY
+RUN --mount=type=secret,id=npmrc,target=/root/.npmrc \
+    tools="@uipath/cli@$UIP @uipath/maestro-tool@$UIP @uipath/agent-tool@$UIP @uipath/solution-tool@$UIP @uipath/orchestrator-tool@$UIP @uipath/integrationservice-tool@$UIP"; \
+    if [ -n "$UIP_REGISTRY" ]; then \
+      npm i -g --prefix /opt/uip --registry="$UIP_REGISTRY" $tools && npm i -g --prefix /opt/uip @uipath/maestro-builder-sdk@$SDK; \
+    else \
+      npm i -g --prefix /opt/uip $tools @uipath/maestro-builder-sdk@$SDK; \
+    fi
+
+FROM base AS claude
+ARG CLAUDE
+RUN npm i -g --prefix /opt/claude @anthropic-ai/claude-code@$CLAUDE
+
+FROM base AS driver
+ENV PLAYWRIGHT_BROWSERS_PATH=/opt/browsers
+RUN mkdir /opt/driver && cd /opt/driver && npm init -y >/dev/null && npm i playwright@1.66.1 ws@8 && npx playwright install --with-deps chromium-headless-shell && rm -rf /var/lib/apt/lists/*
+
+FROM driver AS final
+ARG UIP
+ARG SDK
+ARG CLAUDE
+ARG SKILLS
+RUN apt-get update && apt-get install -y --no-install-recommends python3 git procps ca-certificates && rm -rf /var/lib/apt/lists/*
+COPY --from=uip /opt/uip /opt/uip
+COPY --from=claude /opt/claude /opt/claude
+ENV PATH=/opt/uip/bin:/opt/claude/bin:/usr/local/bin:/usr/bin:/bin
+USER node
+WORKDIR /home/node
+RUN mkdir -p .claude && if [ -n "$SKILLS" ]; then \
+      mkdir /tmp/s && cd /tmp/s && npm pack -q @uipath/skills@$SKILLS && tar xzf *.tgz --strip-components=1 && cp -r skills ~/.claude/skills && cd ~ && rm -rf /tmp/s; \
+      skills=$SKILLS; \
+    else \
+      uip skills install --agent claude --output json >/dev/null && \
+      skills=$(node -p "require('/home/node/.uipath/.skills/.uipath-skills-source.json').version"); \
+    fi && \
+    node -e "console.log(JSON.stringify({cli:process.argv[1],skills:process.argv[2],sdk:process.argv[3],claude:process.argv[4]}))" \
+      "$(uip --version)" "$skills" "$SDK" "$(claude --version | cut -d' ' -f1)" > /tmp/versions.json
+USER root
+RUN mv /tmp/versions.json /opt/versions.json
+USER node

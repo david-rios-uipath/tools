@@ -1,0 +1,1 @@
+{"name":"agent-diagnose","private":true,"scripts":{"agent:diagnose":"python3 diagnose.py"},"dependencies":{"ws":"^8.23.1"}}

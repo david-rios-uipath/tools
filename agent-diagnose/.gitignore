@@ -1,0 +1,6 @@
+__pycache__/
+node_modules/
+.ruff_cache/
+bench/ui/dist/
+bench/ui/node_modules/
+podman-build-secret-*

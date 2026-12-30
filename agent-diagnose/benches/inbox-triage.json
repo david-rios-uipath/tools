@@ -1,0 +1,10 @@
+[
+  { "tool": "list-issues" },
+  { "tool": "list-issues" },
+  { "tool": "replace-node", "args": { "node": "notUrgentNoReply1", "type": "core.control.end", "label": "Not urgent: no reply" } },
+  { "tool": "list-issues" },
+  { "tool": "list-issues" },
+  { "wait_ms": 12000 },
+  { "tool": "list-issues" },
+  { "tool": "tool-timings" }
+]
