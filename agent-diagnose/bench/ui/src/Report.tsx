@@ -5,23 +5,23 @@ import {
 } from "@uipath/apollo-wind";
 import { Lock } from "lucide-react";
 import { useState } from "react";
-import { api, fileUrl, seconds, sideName, type ComparisonResponse, type Pins, type ReportData, type Segment, type Side } from "./api";
+import { api, fileUrl, isOneOf, messageOf, seconds, sideName, type ComparisonResponse, type Pins, type ReportData, type Segment, type Side } from "./api";
 import { StatusBadge } from "./StatusBadge";
 import { Watch } from "./Watch";
 import { Flags } from "./Flags";
 import { Badge, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, ToggleGroup, ToggleGroupItem, Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@uipath/apollo-wind";
 
 const SPLIT = {
+  pair_s: { label: "Pairing and opening", color: "var(--chart-3)" },
   tool_s: { label: "Running tools", color: "var(--chart-1)" },
   other_s: { label: "Model thinking and writing", color: "var(--chart-2)" },
-  pair_s: { label: "Pairing and opening", color: "var(--chart-3)" },
 };
 
 // Lines and bars for the first, second and third version.
 const SIDE_COLORS = ["var(--muted-foreground)", "var(--chart-1)", "var(--chart-4)"];
 
 function phrase(change: string | null | undefined, more: string, less: string, noun: string) {
-  if (!change) return null;
+  if (change == null || change === "") return null;
   const n = parseInt(change.replace(/[+%]/g, ""), 10);
   if (n === 0) return `the same ${noun}`;
   return `${Math.abs(n)}% ${n < 0 ? less : more} ${noun}`;
@@ -29,9 +29,9 @@ function phrase(change: string | null | undefined, more: string, less: string, n
 
 // Every headline measure is better when lower, so a negative change is an improvement.
 function Change({ value }: { value: string | null }) {
-  if (!value) return <>–</>;
+  if (value == null || value === "") return <>–</>;
   const n = parseFloat(value.replace("%", ""));
-  if (!n) return <Badge variant="secondary">{value} same</Badge>;
+  if (n === 0 || Number.isNaN(n)) return <Badge variant="secondary">{value} same</Badge>;
   return <Badge variant={n < 0 ? "success" : "error"}>{value} {n < 0 ? "less" : "more"}</Badge>;
 }
 
@@ -39,8 +39,9 @@ export function conclusion({ report, comparison }: ComparisonResponse) {
   const calls = report.headline.find((h) => h.measure === "uip calls");
   const time = report.headline.find((h) => h.measure === "Agent time");
   const [base, ...others] = report.sides;
+  if (base == null) return "Nothing to compare yet: a side has no completed runs.";
   const lines = others.flatMap((s) => {
-    const parts = [phrase(calls?.changes[s], "more", "fewer", "uip calls"), phrase(time?.changes[s], "more", "less", "agent time")].filter(Boolean);
+    const parts = [phrase(calls?.changes[s], "more", "fewer", "uip calls"), phrase(time?.changes[s], "more", "less", "agent time")].filter((p) => p != null);
     return parts.length ? [`${sideName(s)} used ${parts.join(" and ")} than ${sideName(base)}`] : [];
   });
   if (!lines.length) return "Nothing to compare yet: a side has no completed runs.";
@@ -112,8 +113,8 @@ function totalRows(sides: Side[], split: ReportData["time_split"]): Row[] {
   return sides.flatMap((s) => {
     let at = 0;
     const segments = (["tool", "model", "pair"] as const).flatMap((kind) => {
-      const value = split[s][KIND[kind]];
-      if (!value) return [];
+      const value = split[s]?.[KIND[kind]];
+      if (value == null || value === 0) return [];
       const seg = { kind, start: at, end: at + value };
       at += value;
       return [seg];
@@ -133,10 +134,12 @@ function automationUrl(url: string | null) {
 }
 
 const KINDS = { all: "All", uip: "uip commands", mcp: "MCP tools" } as const;
+const KIND_KEYS = ["all", "uip", "mcp"] as const satisfies readonly (keyof typeof KINDS)[];
 
 type CommandRow = ReportData["by_command"][number];
 
 const SORTS = { most: "Most first", least: "Least first", change: "Biggest change", name: "Name" } as const;
+const SORT_KEYS = ["most", "least", "change", "name"] as const satisfies readonly (keyof typeof SORTS)[];
 
 type Sides = (r: CommandRow) => number[];
 
@@ -160,15 +163,15 @@ function KindFilter({ rows, sides, label, children }: {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <ToggleGroup type="single" variant="outline" size="sm" value={kind} onValueChange={(v) => v && setKind(v as keyof typeof KINDS)}>
-          {(Object.keys(KINDS) as (keyof typeof KINDS)[]).map((k) => (
+        <ToggleGroup type="single" variant="outline" size="sm" value={kind} onValueChange={(v) => { if (isOneOf(KIND_KEYS, v)) setKind(v); }}>
+          {KIND_KEYS.map((k) => (
             <ToggleGroupItem key={k} value={k}>{KINDS[k]} ({count[k]})</ToggleGroupItem>
           ))}
         </ToggleGroup>
-        <Select value={sort} onValueChange={(v) => setSort(v as keyof typeof SORTS)}>
+        <Select value={sort} onValueChange={(v) => { if (isOneOf(SORT_KEYS, v)) setSort(v); }}>
           <SelectTrigger className="h-8 w-40" aria-label={label}><SelectValue /></SelectTrigger>
           <SelectContent>
-            {(Object.keys(SORTS) as (keyof typeof SORTS)[]).map((k) => <SelectItem key={k} value={k}>{SORTS[k]}</SelectItem>)}
+            {SORT_KEYS.map((k) => <SelectItem key={k} value={k}>{SORTS[k]}</SelectItem>)}
           </SelectContent>
         </Select>
       </div>
@@ -228,7 +231,7 @@ function TimeByCommand({ rows, sides }: { rows: CommandRow[]; sides: Side[] }) {
                 <TableRow key={r.command}>
                   <TableCell className="font-mono text-sm">{r.command}</TableCell>
                   <TableCell className="flex flex-col gap-1">
-                    {sides.map((s, i) => <div key={s}>{bar(r.seconds[s] ?? 0, SIDE_COLORS[i])}</div>)}
+                    {sides.map((s, i) => <div key={s}>{bar(r.seconds[s] ?? 0, SIDE_COLORS[i] ?? "currentColor")}</div>)}
                   </TableCell>
                 </TableRow>
               ))}
@@ -263,7 +266,8 @@ function SetupTable({ sides, pins }: { sides: Side[]; pins: Record<Side, Pins | 
       </TableRow></TableHeader>
       <TableBody>
         {PIN_LABELS.map(([k, label]) => {
-          const base = pins[sides[0]]?.[k] ?? "–";
+          const first = sides[0];
+          const base = first == null ? "–" : pins[first]?.[k] ?? "–";
           return (
             <TableRow key={k}>
               <TableCell>{label}</TableCell>
@@ -289,15 +293,15 @@ export function Report({ data }: { data: ComparisonResponse }) {
   const sides = report.sides;
   const split = sides.map((side) => ({ side, ...report.time_split[side] }));
   const runs = [...c.runs_state].sort((a, b) => sides.indexOf(a.side) - sides.indexOf(b.side) || a.n - b.n);
-  const urls = runs.filter((r) => r.url && !r.deleted).length;
+  const urls = runs.filter((r) => r.url != null && r.url !== "" && !r.deleted).length;
 
   async function remove() {
     setMessage("Deleting… this takes about a minute.");
     try {
       const result = await api.deleteAutomations(c.id);
-      setMessage(`Deleted ${result.deleted} automations${result.failed ? `; ${result.failed} could not be deleted` : ""}.`);
+      setMessage(`Deleted ${result.deleted} automations${result.failed > 0 ? `; ${result.failed} could not be deleted` : ""}.`);
     } catch (error) {
-      setMessage((error as Error).message);
+      setMessage(messageOf(error));
     }
   }
 
@@ -313,11 +317,11 @@ export function Report({ data }: { data: ComparisonResponse }) {
       <div className="grid gap-4 xl:grid-cols-[2fr_3fr]">
       <Section title="Setup">
         <div className="flex flex-col gap-3">
-          <SetupTable sides={sides} pins={Object.fromEntries(sides.map((s) => [s, c.sides[s].resolved]))} />
+          <SetupTable sides={sides} pins={Object.fromEntries(sides.map((s) => [s, c.sides[s]?.resolved ?? null]))} />
           <div className="flex flex-col gap-2">
             <div className="font-medium">Your prompt</div>
             <p className="max-w-prose whitespace-pre-wrap border-l-2 border-primary pl-3 text-sm">{c.prompt}</p>
-            {c.no_run && <>
+            {c.no_run === true && <>
               <div className="mt-1 flex items-center gap-1.5 font-medium"><Lock className="size-3.5" />House rules</div>
               <ul className="max-w-prose list-disc border-l-2 border-dashed border-border pl-7 text-sm text-muted-foreground">
                 <li>Every run is told not to run, debug or test the flow</li>
@@ -345,8 +349,8 @@ export function Report({ data }: { data: ComparisonResponse }) {
                   return (
                     <TableCell key={s} className="whitespace-nowrap align-top">
                       <div>{h.measure === "Agent time" && typeof v === "number" ? seconds(v) : v ?? "–"}</div>
-                      {i > 0 && h.measure !== "Runs passed" && <div className="mt-1"><Change value={h.changes[s]} /></div>}
-                      {h.ranges[s] && <div className="mt-1 text-xs text-muted-foreground">{h.ranges[s]}</div>}
+                      {i > 0 && h.measure !== "Runs passed" && <div className="mt-1"><Change value={h.changes[s] ?? null} /></div>}
+                      {h.ranges[s] != null && h.ranges[s] !== "" && <div className="mt-1 text-xs text-muted-foreground">{h.ranges[s]}</div>}
                     </TableCell>
                   );
                 })}
@@ -415,7 +419,7 @@ export function Report({ data }: { data: ComparisonResponse }) {
                 <TableCell>{r.n}</TableCell>
                 <TableCell>
                   <StatusBadge status={r.status} />
-                  {r.reason && <div className="text-xs text-muted-foreground">{r.reason}</div>}
+                  {r.reason != null && r.reason !== "" && <div className="text-xs text-muted-foreground">{r.reason}</div>}
                 </TableCell>
                 <TableCell>{r.metrics?.uip_calls ?? "–"}</TableCell>
                 <TableCell>{r.metrics?.fix_calls ?? "–"}</TableCell>
@@ -424,7 +428,7 @@ export function Report({ data }: { data: ComparisonResponse }) {
                 <TableCell className="space-x-3 whitespace-nowrap text-sm">
                   <a className="underline" href={fileUrl(c.id, r, "report.html")} target="_blank" rel="noreferrer">Report</a>
                   <a className="underline" href={fileUrl(c.id, r, "video.webm")} target="_blank" rel="noreferrer">Video</a>
-                  {!r.deleted && automationUrl(r.url) && <a className="underline" href={automationUrl(r.url)!} target="_blank" rel="noreferrer">Automation</a>}
+                  {!r.deleted && automationUrl(r.url) != null && <a className="underline" href={automationUrl(r.url) ?? undefined} target="_blank" rel="noreferrer">Automation</a>}
                 </TableCell>
               </TableRow>
             ))}
@@ -447,11 +451,11 @@ export function Report({ data }: { data: ComparisonResponse }) {
             </AlertDialogHeader>
             <AlertDialogFooter>
               <AlertDialogCancel>Cancel</AlertDialogCancel>
-              <AlertDialogAction onClick={remove}>Delete</AlertDialogAction>
+              <AlertDialogAction onClick={() => void remove()}>Delete</AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
-        {message && <span className="text-sm">{message}</span>}
+        {message != null && <span className="text-sm">{message}</span>}
       </div>
     </div>
   );

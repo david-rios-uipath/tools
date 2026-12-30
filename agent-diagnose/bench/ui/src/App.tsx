@@ -1,6 +1,6 @@
 import { Alert, AlertDescription, Button } from "@uipath/apollo-wind";
 import { useEffect, useState } from "react";
-import { api, FINAL, type ComparisonResponse, type Summary } from "./api";
+import { api, FINAL, messageOf, type ComparisonResponse, type Summary } from "./api";
 import { NewComparison } from "./NewComparison";
 import { Past } from "./Past";
 import { Progress } from "./Progress";
@@ -19,7 +19,7 @@ function useHash() {
 function Home() {
   const [items, setItems] = useState<Summary[] | null>(null);
   useEffect(() => {
-    api.list().then(setItems, () => setItems([]));
+    void api.list().then(setItems, () => setItems([]));
   }, []);
   return (
     <>
@@ -34,20 +34,21 @@ function ComparisonPage({ id }: { id: string }) {
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;
-    const load = () =>
+    const load = () => {
       api.get(id).then((d) => {
         setData(d);
         if (!FINAL.includes(d.comparison.status)) timer = setTimeout(load, 2000);
-      }, (e) => setError(e.message));
+      }, (e: unknown) => setError(messageOf(e)));
+    };
     load();
     return () => clearTimeout(timer);
   }, [id]);
-  if (error) return <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>;
+  if (error != null) return <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>;
   if (!data) return <p className="text-sm text-muted-foreground">Loading…</p>;
   const c = data.comparison;
   return (
     <>
-      {c.reason && <Alert variant="destructive"><AlertDescription>{c.reason}</AlertDescription></Alert>}
+      {c.reason != null && c.reason !== "" && <Alert variant="destructive"><AlertDescription>{c.reason}</AlertDescription></Alert>}
       {FINAL.includes(c.status) ? <Report data={data} /> : <Progress comparison={c} buildTail={data.build_tail ?? {}} />}
     </>
   );
@@ -60,9 +61,9 @@ export function App() {
     <main className="mx-auto flex w-full max-w-[90rem] flex-col gap-4 p-4 sm:p-6">
       <header className="flex items-center justify-between gap-4">
         <h1 className="text-lg font-semibold">Agent bench: compare uip CLI versions</h1>
-        {id && <Button variant="ghost" asChild><a href="#/">All comparisons</a></Button>}
+        {id != null && <Button variant="ghost" asChild><a href="#/">All comparisons</a></Button>}
       </header>
-      {id ? <ComparisonPage key={id} id={id} /> : <Home />}
+      {id != null ? <ComparisonPage key={id} id={id} /> : <Home />}
     </main>
   );
 }

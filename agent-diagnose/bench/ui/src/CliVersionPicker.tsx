@@ -4,9 +4,9 @@ import {
 } from "@uipath/apollo-wind";
 import { Check, ChevronDown } from "lucide-react";
 import { useState } from "react";
-import { CHANNELS, channel, published, type Channel } from "./versions";
+import { isOneOf } from "./api";
+import { CHANNELS, channel, published, type Channel, type Item } from "./versions";
 
-type Item = { value: string; label: string; published?: string };
 const TITLES: Record<Channel, string> = { dev: "Dev", preview: "Preview", stable: "Stable" };
 
 // The library Combobox with Dev / Preview / Stable tabs above the list.
@@ -30,7 +30,7 @@ export function CliVersionPicker({ id, items, value, onValueChange, placeholder 
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-[320px] p-0">
-        <Tabs value={tab} onValueChange={(t) => setTab(t as Channel)} className="p-2 pb-0">
+        <Tabs value={tab} onValueChange={(t) => { if (isOneOf(CHANNELS, t)) setTab(t); }} className="p-2 pb-0">
           <TabsList className="w-full">
             {CHANNELS.map((c) => <TabsTrigger key={c} value={c} className="flex-1">{TITLES[c]}</TabsTrigger>)}
           </TabsList>

@@ -1,10 +1,14 @@
 import { render, screen } from "@testing-library/react";
 import { Progress } from "./Progress";
-import type { Comparison } from "./api";
+import { Comparison } from "./api";
 
 const now = Date.now() / 1000;
 const pins = { cli: "1.208.1", skills: "1.208.0", sdk: "6.141.17", claude: "2.1.358" };
-const comparison = {
+const metrics = {
+  uip_calls: 25, fix_calls: 10, first_issue_errors: 0, uip_failed: 0, agent_s: 88, tool_s: null, other_s: null, pair_s: null,
+  tokens: { input: 0, output: 0, cache_read: 0, cache_write: 0 }, by_command: {}, status: "passed", model: null,
+};
+const comparison = Comparison.parse({
   id: "20261229-120000-ab12", created: new Date().toISOString(), prompt: "make a flow", runs: 2,
   model: "claude-sonnet-5-6", timeout_s: 600, status: "running", reason: null,
   sides: { before: { ...pins, tag: "t", resolved: pins }, after: { ...pins, cli: "1.209.0", tag: "t", resolved: { ...pins, cli: "1.209.0" } } },
@@ -15,12 +19,12 @@ const comparison = {
   ],
   runs_state: [
     { side: "before", n: 1, status: "passed", reason: null, url: null, deleted: false, started: now - 100, ended: now - 25,
-      metrics: { uip_calls: 25, fix_calls: 10, agent_s: 88 } },
+      metrics },
     { side: "after", n: 1, status: "running", reason: null, metrics: null, url: null, deleted: false, started: now - 100 },
     { side: "before", n: 2, status: "running", reason: null, metrics: null, url: null, deleted: false, started: now - 10 },
     { side: "after", n: 2, status: "queued", reason: null, metrics: null, url: null, deleted: false },
   ],
-} as unknown as Comparison;
+});
 
 it("shows the steps, both sides by column, and numbers for finished runs", () => {
   render(<Progress comparison={comparison} buildTail={{ before: null, after: null }} />);
@@ -34,8 +38,8 @@ it("shows the steps, both sides by column, and numbers for finished runs", () =>
 });
 
 it("shows the last build line while building", () => {
-  const building = { ...comparison, status: "building", phases: [{ name: "build", started: now - 5, ended: null }],
-    runs_state: comparison.runs_state.map((r) => ({ ...r, status: "queued", started: undefined, metrics: null })) } as unknown as Comparison;
+  const building: Comparison = { ...comparison, status: "building", phases: [{ name: "build", started: now - 5, ended: null }],
+    runs_state: comparison.runs_state.map((r) => ({ side: r.side, n: r.n, status: "queued", reason: null, metrics: null, url: null, deleted: false })) };
   render(<Progress comparison={building} buildTail={{ before: "STEP 7/15: RUN npm i", after: null }} />);
   expect(screen.getByText(/STEP 7\/15: RUN npm i/)).toBeInTheDocument();
 });

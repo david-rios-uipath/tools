@@ -1,9 +1,10 @@
 import { render, screen } from "@testing-library/react";
 import fixture from "./fixtures/report.json";
 import { Report } from "./Report";
-import type { ComparisonResponse } from "./api";
+import { ComparisonResponse } from "./api";
+import { must } from "./test-utils";
 
-const data = fixture as unknown as ComparisonResponse;
+const data = ComparisonResponse.parse(fixture);
 
 function noAfterRuns(): ComparisonResponse {
   const copy = structuredClone(data);
@@ -18,13 +19,13 @@ function noAfterRuns(): ComparisonResponse {
 function threeSides(): ComparisonResponse {
   const copy = structuredClone(data);
   const c = copy.comparison, r = copy.report;
-  c.sides.c = c.sides.after;
+  c.sides.c = must(c.sides.after);
   c.runs_state.push(...c.runs_state.filter((x) => x.side === "after").map((x) => ({ ...x, side: "c" })));
   r.sides = [...r.sides, "c"];
-  r.headline.forEach((h) => { h.values.c = h.values.after; h.ranges.c = h.ranges.after; if ("after" in h.changes) h.changes.c = h.changes.after; });
-  r.by_command.forEach((b) => { b.calls.c = b.calls.after; b.seconds.c = b.seconds.after; });
-  r.time_split.c = r.time_split.after;
-  r.completed.c = r.completed.after;
+  r.headline.forEach((h) => { h.values.c = h.values.after ?? null; h.ranges.c = h.ranges.after ?? null; if ("after" in h.changes) h.changes.c = h.changes.after ?? null; });
+  r.by_command.forEach((b) => { b.calls.c = must(b.calls.after); b.seconds.c = must(b.seconds.after); });
+  r.time_split.c = must(r.time_split.after);
+  r.completed.c = must(r.completed.after);
   r.timelines.c = r.timelines.after;
   return copy;
 }
@@ -32,7 +33,7 @@ function threeSides(): ComparisonResponse {
 it("compares three versions, each against the first", () => {
   render(<Report data={threeSides()} />);
   expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent(/After used 44% fewer uip calls.* than Before; C used 44% fewer uip calls/);
-  expect(screen.getByRole("row", { name: /^uip calls/ })).toHaveTextContent("uip calls" + "25" + "24 to 30" + "14-44% less13 to 15".repeat(2));
+  expect(screen.getByRole("row", { name: /^uip calls/ })).toHaveTextContent(`uip calls2524 to 30${"14-44% less13 to 15".repeat(2)}`);
   expect(screen.getByTestId("by-command").querySelectorAll("thead th")).toHaveLength(4);
   expect(screen.getAllByRole("row", { name: /^(before|after|c) \d+ (passed|failed)/i })).toHaveLength(15);
 });
@@ -66,7 +67,7 @@ it("marks each change as less or more, colored by whether that is an improvement
   const calls = screen.getByRole("row", { name: /^uip calls/ });
   expect(calls).toHaveTextContent("-44% less");
   const worse = structuredClone(data);
-  worse.report.headline[0].changes.after = "+12%";
+  must(worse.report.headline[0]).changes.after = "+12%";
   render(<Report data={worse} />);
   expect(screen.getAllByRole("row", { name: /^uip calls/ })[1]).toHaveTextContent("+12% more");
 });
@@ -88,13 +89,13 @@ it("uses Apollo tooltips on the timeline, not native title boxes", () => {
 it("shows the setup as a table with Before and After columns", () => {
   render(<Report data={data} />);
   const cli = screen.getByRole("row", { name: /^CLI 1.208.0/ });
-  expect(cli).toHaveTextContent("1.208.0" + "1.209.0-preview.587" + "changed");
+  expect(cli).toHaveTextContent("1.208.01.209.0-preview.587changed");
   expect(screen.getByRole("row", { name: /^Builder SDK/ })).not.toHaveTextContent("changed");
 });
 
 it("links only to https automation pages", () => {
   const bad = structuredClone(data);
-  bad.comparison.runs_state[0].url = "javascript:alert(1)";
+  must(bad.comparison.runs_state[0]).url = "javascript:alert(1)";
   render(<Report data={bad} />);
   expect(screen.getAllByRole("link", { name: "Automation" })).toHaveLength(9);
   screen.getAllByRole("link", { name: "Automation" }).forEach((a) => expect(a.getAttribute("href")).toMatch(/^https:\/\/maestro\.alpha\.uipath\.com\/automations\//));
@@ -120,9 +121,9 @@ it("filters calls by command between uip commands and MCP tools", async () => {
   const table = screen.getByTestId("by-command");
   const rows = () => [...table.querySelectorAll("tbody tr")].map((r) => r.textContent ?? "");
   expect(rows().some((r) => r.startsWith("MCP"))).toBe(true);
-  await userEvent.click(screen.getAllByRole("radio", { name: /uip commands/ })[0]);
+  await userEvent.click(must(screen.getAllByRole("radio", { name: /uip commands/ })[0]));
   expect(rows().every((r) => r.startsWith("uip"))).toBe(true);
-  await userEvent.click(screen.getAllByRole("radio", { name: /MCP tools/ })[0]);
+  await userEvent.click(must(screen.getAllByRole("radio", { name: /MCP tools/ })[0]));
   expect(rows().every((r) => r.startsWith("MCP"))).toBe(true);
 });
 
@@ -134,7 +135,7 @@ it("ranks commands by time with the same filter", async () => {
   expect(first()).toMatch(/^MCP run-flow/); // 40 s after beats 9 s before
   expect(first()).toContain("40.0 s");
   const toggles = screen.getAllByRole("radio", { name: /uip commands/ });
-  await userEvent.click(toggles[1]);
+  await userEvent.click(must(toggles[1]));
   expect(first()).toMatch(/^uip maestro flow check/);
 });
 
