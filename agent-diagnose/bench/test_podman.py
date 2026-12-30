@@ -34,6 +34,10 @@ class Fake:
             dest = Path(argv[3])
             (dest / "events.json").write_text(json.dumps({"automation_opened": 1, "agent_ended": 2, "exit": 0}))
             (dest / "agent.txt").write_text("done with sk-ant-oat-SECRET")
+            (dest / "transcript.jsonl").write_text(json.dumps({"text": "got v1.REFRESH-SECRET-abcdefgh back"}))
+            (dest / "trap.log").mkdir()
+            (dest / "flags.json").write_text(json.dumps({"canvas.url": "https://flag-value.example/long"}))
+            (dest / "run.log").write_text("cookie COOKIE-SECRET-0123456789 flag true org 00000000-0000-4000-8000-00000000c0de")
             if self.plant:
                 (dest / "planted.txt").symlink_to(self.plant)
         return subprocess.CompletedProcess(argv, code, out, "")
@@ -47,10 +51,26 @@ class PodmanTests(unittest.TestCase):
         config = self.root / "config"
         config.mkdir()
         (config / "claude-token").write_text("sk-ant-oat-SECRET")
-        (config / "alpha-auth.json").write_text("{}")
+        (config / "alpha-auth.json").write_text(json.dumps({"cookies": [
+            {"name": "session", "value": "COOKIE-SECRET-0123456789"},
+            {"name": "flag", "value": "true"},
+            {"name": "org", "value": "00000000-0000-4000-8000-00000000c0de"}],
+            "origins": [{"origin": "https://alpha.uipath.com", "localStorage": [
+                {"name": "@@auth0spajs@@", "value": json.dumps({"body": {"refresh_token": "v1.REFRESH-SECRET-abcdefgh"}})},
+                {"name": "flow:platform-flags:x", "value": json.dumps({"canvas.url": "https://flag-value.example/long"})}]}]}))
         patcher = patch.object(podman, "CONFIG", config)
         patcher.start()
         self.addCleanup(patcher.stop)
+
+    def test_ensure_machine_rejects_a_small_disk(self):
+        def fake(size):
+            def run(argv, **kw):
+                out = json.dumps([{"Name": "agent-bench*", "Running": True}]) if argv[1] == "machine" else str(size)
+                return subprocess.CompletedProcess(argv, 0, out, "")
+            return run
+        with self.assertRaisesRegex(RuntimeError, "has 9 GiB of disk"):
+            podman.ensure_machine(fake(10_200_000_000))
+        podman.ensure_machine(fake(20_869_787_648))
 
     def fake_run_one(self, **kw):
         fake = Fake(**kw)
@@ -87,9 +107,27 @@ class PodmanTests(unittest.TestCase):
         self.assertEqual(result["exit"], 0)
         self.assertNotIn("sk-ant-oat-SECRET", (out / "agent.txt").read_text())
 
+    def test_saved_logs_have_the_sign_in_cookies_removed_but_keep_short_values_and_ids(self):
+        _, _, out = self.fake_run_one()
+        self.assertEqual((out / "run.log").read_text(),
+                         "cookie [redacted] flag true org 00000000-0000-4000-8000-00000000c0de")
+        self.assertNotIn("REFRESH-SECRET", (out / "transcript.jsonl").read_text())
+        self.assertIn("flag-value.example", (out / "flags.json").read_text())
+
     def test_saved_logs_have_secrets_removed(self):
         self.assertEqual(podman.redact("a sk-ant-oat-X b pw", ["sk-ant-oat-X", "pw"]), "a [redacted] b [redacted]")
         self.assertEqual(podman.redact("text", ["", None]), "text")
+
+    def test_tokens_minted_in_the_container_are_removed(self):
+        jwt = "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.c2lnbmF0dXJlLXZhbHVl"
+        self.assertEqual(podman.redact(f"token {jwt} end", []), "token [redacted] end")
+        self.assertEqual(podman.redact("Authorization: Bearer abcdefghijklmnopqrstuvwxyz0123", []), "Authorization: [redacted]")
+        self.assertEqual(podman.redact('{"refresh_token": "opaque"}', []), '{"[redacted]}')
+        nested = json.dumps({"text": json.dumps({"refresh_token": "opaque", "ok": 1})})
+        self.assertNotIn("opaque", podman.redact(nested, []))
+        self.assertIn('ok', podman.redact(nested, []))
+        self.assertEqual(podman.redact("UIPATH_REFRESH_TOKEN=opaque rest", []), "[redacted] rest")
+        self.assertEqual(podman.redact('say \\"pw\\" x', ['"pw"']), "say [redacted] x")
 
     def test_an_existing_image_is_not_rebuilt(self):
         fake = Fake(exists=True)
@@ -233,7 +271,7 @@ class SeekableTests(unittest.TestCase):
 
         folder = Path(tempfile.mkdtemp())
         video = folder / "video.webm"
-        video.write_bytes(b"raw")
+        video.write_bytes(podman.WEBM_MAGIC + b"raw")
         calls = []
 
         def fake(cmd, **kw):
@@ -243,6 +281,7 @@ class SeekableTests(unittest.TestCase):
 
         make_seekable(video, run=fake)
         self.assertEqual(calls[0][:4], ["ffmpeg", "-y", "-loglevel", "error"])
+        self.assertEqual(calls[0][4:9], ["-protocol_whitelist", "file", "-f", "matroska", "-i"])
         self.assertIn("copy", calls[0])
         self.assertEqual(video.read_bytes(), b"indexed")
         self.assertEqual([p.name for p in folder.iterdir()], ["video.webm"])
@@ -251,10 +290,23 @@ class SeekableTests(unittest.TestCase):
         from bench.podman import make_seekable
 
         video = Path(tempfile.mkdtemp()) / "video.webm"
-        video.write_bytes(b"raw")
+        video.write_bytes(podman.WEBM_MAGIC + b"raw")
         make_seekable(video, run=lambda cmd, **kw: subprocess.CompletedProcess(cmd, 1, "", "bad"))
         make_seekable(video, run=lambda cmd, **kw: (_ for _ in ()).throw(FileNotFoundError()))
-        self.assertEqual(video.read_bytes(), b"raw")
+        self.assertEqual(video.read_bytes(), podman.WEBM_MAGIC + b"raw")
+
+    def test_an_unreadable_video_is_skipped_without_raising(self):
+        from bench.podman import make_seekable
+
+        make_seekable(Path(tempfile.mkdtemp()) / "missing.webm", run=lambda cmd, **kw: self.fail("ffmpeg ran"))
+
+    def test_a_file_that_is_not_a_webm_never_reaches_ffmpeg(self):
+        from bench.podman import make_seekable
+
+        video = Path(tempfile.mkdtemp()) / "video.webm"
+        video.write_bytes(b"#EXTM3U\nfile:///etc/passwd")
+        make_seekable(video, run=lambda cmd, **kw: self.fail("ffmpeg ran"))
+        self.assertEqual(video.read_bytes(), b"#EXTM3U\nfile:///etc/passwd")
 
 
 class ClaudeModelsTests(unittest.TestCase):

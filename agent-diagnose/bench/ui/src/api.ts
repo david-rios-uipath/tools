@@ -48,7 +48,7 @@ export type Phase = { name: "build" | "sign_in" | "runs"; started: number; ended
 export type BuildTail = Record<"before" | "after", string | null>;
 
 async function call<T>(path: string, body?: unknown): Promise<T> {
-  const response = await fetch(path, body === undefined ? {} : {
+  const response = await fetch(path, body === undefined ? { headers: { "X-Bench-Key": key } } : {
     method: "POST", headers: { "Content-Type": "application/json", "X-Bench-Key": key }, body: JSON.stringify(body),
   });
   const data = await response.json().catch(() => ({}));
@@ -63,6 +63,8 @@ async function call<T>(path: string, body?: unknown): Promise<T> {
 }
 
 export const api = {
+  // Sets the cookie that lets img, video and link requests through.
+  session: () => call<{ ok: true }>("/api/session", {}),
   versions: () => call<Versions>("/api/versions"),
   models: () => call<{ value: string; label: string }[]>("/api/models"),
   list: () => call<Summary[]>("/api/comparisons"),

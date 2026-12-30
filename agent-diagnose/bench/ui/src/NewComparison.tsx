@@ -52,7 +52,8 @@ export function NewComparison() {
   const [before, setBefore] = useState<SideInput>(EMPTY);
   const [after, setAfter] = useState<SideInput>(EMPTY);
   const [prompt, setPrompt] = useState("");
-  const [runs, setRuns] = useState(5);
+  const [runsText, setRunsText] = useState("5");
+  const runs = Math.min(20, Math.max(1, Math.round(Number(runsText)) || 1));
   const [model, setModel] = useState("sonnet");
   const [models, setModels] = useState([{ value: "sonnet", label: "sonnet" }]);
   const [error, setError] = useState<string | null>(null);
@@ -99,7 +100,8 @@ export function NewComparison() {
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="runs">Runs per side</Label>
-              <Input id="runs" type="number" min={1} max={20} value={runs} onChange={(e) => setRuns(Number(e.target.value))} />
+              <Input id="runs" type="number" min={1} max={20} value={runsText} onChange={(e) => setRunsText(e.target.value)}
+                onBlur={() => setRunsText(String(runs))} />
             </div>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="model">Model</Label>

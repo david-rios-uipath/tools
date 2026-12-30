@@ -23,6 +23,7 @@ RUN_FLAGS = [
 ]
 COOKIE = ".AspNetCore.Identity.Application"
 FRESH_S = 2 * 3600
+MIN_DISK = 18 * 2**30  # A 20 GiB VM disk gives about 19.4 GiB of filesystem.
 _sign_in_lock = threading.Lock()
 
 
@@ -42,6 +43,17 @@ def ensure_machine(run=subprocess.run):
         )
     if not machines[MACHINE].get("Running"):
         _ok(run(["podman", "machine", "start", MACHINE], capture_output=True, text=True), "Starting the Podman machine")
+    # The filesystem, not the VM disk: `machine set --disk-size` alone leaves the filesystem small.
+    info = run(["podman", "info", "--format", "{{.Store.GraphRootAllocated}}"], capture_output=True, text=True)
+    size = int(info.stdout.strip() or 0)
+    if size and size < MIN_DISK:
+        raise RuntimeError(
+            f"Podman machine {MACHINE} has {size / 2**30:.0f} GiB of disk; builds need 20. Grow it with: "
+            f"podman machine stop {MACHINE} && podman machine set --disk-size 20 {MACHINE} && "
+            f"podman machine start {MACHINE}, then inside it (podman machine ssh {MACHINE}): "
+            '`echo ", +" | sudo sfdisk --no-reread -N 4 /dev/vda`, restart the machine, '
+            "then `sudo xfs_growfs /var`"
+        )
 
 
 def build_image(side: Side, log: Path, run=subprocess.run):
@@ -81,11 +93,55 @@ def resolved_versions(tag, run=subprocess.run):
     return json.loads(out.stdout)
 
 
+# Tokens uip or the browser mint inside the container, which the host never sees.
+TOKEN_PATTERNS = re.compile(
+    r"eyJ[\w-]{10,}\.[\w-]{10,}\.[\w-]*|(?i:bearer)\s+[\w.~+/-]{20,}=*"
+    r"|(?:refresh|access|id)_token\\*[\"']\s*:\s*\\*[\"'][^\"'\\]+\\*[\"']"  # also JSON inside JSON strings
+    r"|(?i:UIPATH_(?:REFRESH|ACCESS)_TOKEN)\s*[=:]\s*\S+")
+UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.I)
+
+
 def redact(text, secrets):
     for secret in secrets:
         if secret:
-            text = text.replace(secret, "[redacted]")
-    return text
+            # Transcripts are JSON, so a secret may appear escaped.
+            for form in {secret, json.dumps(secret)[1:-1]}:
+                text = text.replace(form, "[redacted]")
+    return TOKEN_PATTERNS.sub("[redacted]", text)
+
+
+def _strings(value):
+    """Every string in a value, including ones inside JSON-encoded strings (auth0 keeps its tokens that way)."""
+    if isinstance(value, dict):
+        value = list(value.values())
+    if isinstance(value, list):
+        return [s for v in value for s in _strings(v)]
+    if not isinstance(value, str):
+        return []
+    try:
+        inner = json.loads(value)
+    except ValueError:
+        return [value]
+    return [value, *_strings(inner)] if isinstance(inner, (dict, list)) else [value]
+
+
+def _auth_secrets():
+    """Cookie and localStorage values from the alpha sign-in, plus the e2e password: all of them reach the container."""
+    try:
+        auth = json.loads((CONFIG / "alpha-auth.json").read_text())
+    except (OSError, ValueError):
+        auth = {}
+    values = [c.get("value") for c in auth.get("cookies", [])]
+    # flow: entries are the portal's flag cache: masking them would hide flag values in the Flags tab.
+    values += [i.get("value") for o in auth.get("origins", []) for i in o.get("localStorage", [])
+               if not str(i.get("name", "")).startswith(("flow:", "flow-portal."))]
+    # Short values ("true") and plain ids would mangle the logs without hiding anything.
+    found = [s for s in _strings(values) if len(s) >= 20 and not UUID.fullmatch(s)]
+    try:
+        found.append(_password())
+    except RuntimeError:
+        pass
+    return found
 
 
 def _drop_links(folder):
@@ -195,11 +251,19 @@ def sign_in(tag, run=subprocess.run):
             raise RuntimeError("Signing the test account in failed: the saved session is not signed in.")
 
 
+WEBM_MAGIC = b"\x1a\x45\xdf\xa3"
+
+
 def make_seekable(video: Path, run=subprocess.run):
     """Playwright's recordings have no seek index; copy the streams into a file that has one."""
     fixed = video.with_name("seekable.webm")
+    # The file comes from the agent's container: only hand ffmpeg a WebM, read as one, from a local file.
     try:
-        done = run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(video), "-c", "copy", str(fixed)],
+        with video.open("rb") as f:
+            if f.read(4) != WEBM_MAGIC:
+                return
+        done = run(["ffmpeg", "-y", "-loglevel", "error", "-protocol_whitelist", "file", "-f", "matroska",
+                    "-i", str(video), "-c", "copy", str(fixed)],
                    capture_output=True, text=True, timeout=120)
         if done.returncode == 0 and fixed.is_file():
             fixed.replace(video)
@@ -210,7 +274,7 @@ def make_seekable(video: Path, run=subprocess.run):
 
 def run_one(tag, prompt, model, timeout_s, out: Path, name, run=subprocess.run):
     token = _token()
-    secrets = [token]
+    secrets = [token, *_auth_secrets()]
     env = {**os.environ, "CLAUDE_CODE_OAUTH_TOKEN": token, "MODEL": model, "TIMEOUT_S": str(timeout_s)}
     result = {"status": "failed", "reason": None}
     try:
@@ -250,14 +314,23 @@ def run_one(tag, prompt, model, timeout_s, out: Path, name, run=subprocess.run):
                 (out / "transcript.jsonl").unlink(missing_ok=True)
                 shutil.copy(found[0], out / "transcript.jsonl", follow_symlinks=False)
         run(["podman", "rm", "-f", name], capture_output=True, text=True)
-    if (out / "video.webm").is_file():
-        make_seekable(out / "video.webm")
     for path in out.iterdir():
         if path.suffix in (".txt", ".log", ".err", ".json", ".jsonl"):
-            text = path.read_text(errors="replace")
-            cleaned = redact(text, secrets)
-            if cleaned != text:
-                path.write_text(cleaned)
+            if not path.is_file():
+                shutil.rmtree(path, ignore_errors=True)
+                continue
+            try:
+                text = path.read_text(errors="replace")
+                cleaned = redact(text, secrets)
+                if cleaned != text:
+                    path.write_text(cleaned)
+            except OSError:
+                try:
+                    path.unlink(missing_ok=True)  # a file that can't be cleaned is not kept
+                except OSError:
+                    pass
+    if (out / "video.webm").is_file():
+        make_seekable(out / "video.webm")
     try:
         events = json.loads((out / "events.json").read_text())
     except (OSError, ValueError):

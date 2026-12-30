@@ -62,6 +62,29 @@ class ServerTests(unittest.TestCase):
         status, _, _ = self.request("GET", "/api/comparisons", host="evil.example")
         self.assertEqual(status, 403)
 
+    def test_reads_need_the_key_or_the_session_cookie(self):
+        for path in ("/api/comparisons", "/api/versions", "/files/x/before-1/agent.txt"):
+            self.assertEqual(self.request("GET", path, key=None)[0], 403, path)
+            self.assertEqual(self.request("GET", path, key="wrong")[0], 403, path)
+        self.assertEqual(self.request("POST", "/api/session", {}, key=None)[0], 403)
+        status, _, headers = self.request("POST", "/api/session", {})
+        self.assertEqual(status, 200)
+        cookie = headers["Set-Cookie"]
+        self.assertIn("HttpOnly", cookie)
+        self.assertIn("SameSite=Strict", cookie)
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
+        conn.request("GET", "/api/comparisons", headers={"Host": f"127.0.0.1:{self.port}", "Cookie": cookie.split(";")[0]})
+        self.assertEqual(conn.getresponse().status, 200)
+        conn.close()
+        self.assertNotIn(KEY, cookie)
+        self.assertEqual(self.request("GET", "/api/comparisons", key=KEY + "x")[0], 403)
+
+    def test_the_session_cookie_cannot_write(self):
+        _, _, headers = self.request("POST", "/api/session", {})
+        token = headers["Set-Cookie"].split(";")[0].split("=", 1)[1]
+        self.assertEqual(self.request("POST", "/api/comparisons", {"prompt": "x", "runs": 1}, key=token)[0], 403)
+        self.assertEqual(self.runner.started, [])
+
     def test_a_post_without_the_key_is_refused_and_starts_nothing(self):
         status, _, _ = self.request("POST", "/api/comparisons", {"prompt": "x", "runs": 1}, key=None)
         self.assertEqual(status, 403)
@@ -238,7 +261,7 @@ class RangeTests(ServerTests):
         folder.mkdir(parents=True)
         (folder / "video.webm").write_bytes(bytes(range(100)))
         conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
-        conn.request("GET", f"/files/{cid}/after-1/video.webm", headers={"Host": f"127.0.0.1:{self.port}", "Range": "bytes=10-19"})
+        conn.request("GET", f"/files/{cid}/after-1/video.webm", headers={"Host": f"127.0.0.1:{self.port}", "Range": "bytes=10-19", "X-Bench-Key": KEY})
         r = conn.getresponse()
         body = r.read()
         conn.close()

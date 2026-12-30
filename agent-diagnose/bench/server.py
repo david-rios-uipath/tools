@@ -9,6 +9,7 @@ import secrets
 import threading
 import time
 import webbrowser
+from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
@@ -64,6 +65,8 @@ def _build_tail(cid):
 def make_server(port, key, runner=default_runner, versions=_cached(all_versions, 600),
                 models=_cached(podman.claude_models, 600)):
     hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
+    # Cookies reach every localhost port, so the cookie holds a read-only token, never the key; it dies with the server.
+    reader = secrets.token_urlsafe(24)
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args):
@@ -83,6 +86,13 @@ def make_server(port, key, runner=default_runner, versions=_cached(all_versions,
             self.end_headers()
             self.wfile.write(body)
 
+        def authorized(self):
+            # The UI sends the header; img, video and link requests carry the cookie it got from /api/session.
+            if hmac.compare_digest(self.headers.get("X-Bench-Key", "").encode(), key.encode()):
+                return True
+            jar = SimpleCookie(self.headers.get("Cookie", ""))
+            return "bench" in jar and hmac.compare_digest(jar["bench"].value.encode(), reader.encode())
+
         def allowed_host(self):
             actual = self.server.server_address[1]
             return self.headers.get("Host") in (hosts | {f"127.0.0.1:{actual}", f"localhost:{actual}"})
@@ -91,6 +101,8 @@ def make_server(port, key, runner=default_runner, versions=_cached(all_versions,
             if not self.allowed_host():
                 return self.send(403, {"error": "Forbidden"})
             path = urlsplit(self.path).path
+            if path.startswith(("/api/", "/files/")) and not self.authorized():
+                return self.send(403, {"error": "Forbidden"})
             try:
                 if path == "/api/versions":
                     return self.send(200, versions())
@@ -161,7 +173,7 @@ def make_server(port, key, runner=default_runner, versions=_cached(all_versions,
             return self.send(200, target.read_bytes(), kind)
 
         def do_POST(self):
-            if not self.allowed_host() or not hmac.compare_digest(self.headers.get("X-Bench-Key", ""), key):
+            if not self.allowed_host() or not hmac.compare_digest(self.headers.get("X-Bench-Key", "").encode(), key.encode()):
                 return self.send(403, {"error": "Forbidden"})
             if self.headers.get("Content-Type", "").split(";")[0].strip() != "application/json":
                 return self.send(415, {"error": "Send JSON"})
@@ -172,6 +184,8 @@ def make_server(port, key, runner=default_runner, versions=_cached(all_versions,
                 return self.send(400, {"error": "The request is not valid JSON."})
             path = urlsplit(self.path).path
             try:
+                if path == "/api/session":
+                    return self.send(200, {"ok": True}, extra=[("Set-Cookie", f"bench={reader}; HttpOnly; SameSite=Strict; Path=/")])
                 if path == "/api/comparisons":
                     return self.send(200, {"id": runner.start(body)})
                 if m := ROUTES["stop"].match(path):
