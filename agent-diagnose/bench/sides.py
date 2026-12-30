@@ -5,6 +5,7 @@ import json
 import os
 import re
 import subprocess
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -70,32 +71,29 @@ def _published(package, version, npm, registry=None):
     return found if isinstance(found, str) else version
 
 
-def _latest(package, npm):
-    found = npm(package, "version")
-    if found is None:
-        raise ValueError(f"Could not look up the latest {package}")
-    return found
-
-
 def parse_side(data, npm=npm_view):
     if not (data.get("cli") or "").strip():
         raise ValueError("A CLI version is required")
     cli = _version(data["cli"], "CLI version")
-    try:
-        cli = _published("@uipath/cli", cli, npm)
-    except ValueError:
-        cli = _published("@uipath/cli", cli, npm, registry=GITHUB)
-    # No skills are published for a GitHub build's version, so `uip skills install` would fail.
-    skills = data.get("skills") or ("preview" if github_build(cli) else None)
-    if skills:
-        skills = _published("@uipath/skills", _version(skills, "Skills version"), npm)
-    sdk = data.get("sdk") or _latest("@uipath/maestro-builder-sdk", npm)
-    claude = data.get("claude") or _latest("@anthropic-ai/claude-code", npm)
-    return Side(
-        cli, skills,
-        _published("@uipath/maestro-builder-sdk", _version(sdk, "Builder SDK version"), npm),
-        _published("@anthropic-ai/claude-code", _version(claude, "Claude Code version"), npm),
-    )
+    sdk = _version(data.get("sdk") or "latest", "Builder SDK version")
+    claude = _version(data.get("claude") or "latest", "Claude Code version")
+    skills = _version(data["skills"], "Skills version") if data.get("skills") else None
+
+    def cli_and_skills():
+        try:
+            found = _published("@uipath/cli", cli, npm)
+        except ValueError:
+            found = _published("@uipath/cli", cli, npm, registry=GITHUB)
+        # No skills are published for a GitHub build's version, so `uip skills install` would fail.
+        wanted = skills or ("preview" if github_build(found) else None)
+        return found, _published("@uipath/skills", wanted, npm) if wanted else None
+
+    # Lookups are network-bound and independent apart from CLI then skills.
+    with ThreadPoolExecutor() as pool:
+        first = pool.submit(cli_and_skills)
+        sdk = pool.submit(_published, "@uipath/maestro-builder-sdk", sdk, npm)
+        claude = pool.submit(_published, "@anthropic-ai/claude-code", claude, npm)
+        return Side(*first.result(), sdk.result(), claude.result())
 
 
 def image_tag(side):

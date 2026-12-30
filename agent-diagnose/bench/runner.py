@@ -3,6 +3,7 @@
 import re
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -49,7 +50,9 @@ def _validate(inputs):
 
 def start(inputs, ops=podman):
     _validate(inputs)
-    sides = {s: parse_side(v or {}) for s, v in zip(SIDE_IDS, inputs["versions"])}
+    with ThreadPoolExecutor() as pool:
+        futures = {s: pool.submit(parse_side, v or {}) for s, v in zip(SIDE_IDS, inputs["versions"])}
+        sides = {s: f.result() for s, f in futures.items()}
     runs = inputs["runs"]
     comparison = store.new_comparison({
         "prompt": inputs["prompt"].strip(), "runs": runs, "model": inputs["model"],
