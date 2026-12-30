@@ -3,3 +3,6 @@
 team-mapping.json
 team-mapping.local.json
 __pycache__/
+
+# Agent planning notes stay local
+docs/superpowers/
