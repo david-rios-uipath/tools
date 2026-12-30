@@ -33,7 +33,6 @@ it("compares three versions, each against the first", () => {
   render(<Report data={threeSides()} />);
   expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent(/After used 44% fewer uip calls.* than Before; C used 44% fewer uip calls/);
   expect(screen.getByRole("row", { name: /^uip calls/ })).toHaveTextContent("uip calls" + "25" + "24 to 30" + "14-44% less13 to 15".repeat(2));
-  expect(screen.getByRole("columnheader", { name: "Before (baseline)" })).toBeInTheDocument();
   expect(screen.getByTestId("by-command").querySelectorAll("thead th")).toHaveLength(4);
   expect(screen.getAllByRole("row", { name: /^(before|after|c) \d+ (passed|failed)/i })).toHaveLength(15);
 });

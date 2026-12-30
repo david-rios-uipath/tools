@@ -334,7 +334,7 @@ export function Report({ data }: { data: ComparisonResponse }) {
         <Table>
           <TableHeader><TableRow>
             <TableHead>Measure</TableHead>
-            {sides.map((s, i) => <TableHead key={s} className="whitespace-nowrap">{sideName(s)}{i === 0 && sides.length > 2 ? " (baseline)" : ""}</TableHead>)}
+            {sides.map((s) => <TableHead key={s} className="whitespace-nowrap">{sideName(s)}</TableHead>)}
           </TableRow></TableHeader>
           <TableBody>
             {report.headline.map((h) => (
