@@ -278,4 +278,4 @@ class FlagsRouteTests(ServerTests):
         folder.mkdir(parents=True)
         (folder / "flags.json").write_text(json.dumps({"flow:platform-flags:x": [{"key": "a", "value": True}]}))
         _, data, _ = self.request("GET", f"/api/comparisons/{cid}")
-        self.assertEqual(json.loads(data)["flags"], [{"key": "a", "before": "not recorded", "after": "true", "differs": False}])
+        self.assertEqual(json.loads(data)["flags"], [{"key": "a", "values": {"before": "not recorded", "after": "true"}, "differs": False}])

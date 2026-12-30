@@ -5,7 +5,7 @@ import {
 } from "@uipath/apollo-wind";
 import { Lock } from "lucide-react";
 import { useState } from "react";
-import { api, fileUrl, seconds, type ComparisonResponse, type HeadlineRow, type Pins, type ReportData, type Segment } from "./api";
+import { api, fileUrl, seconds, sideName, type ComparisonResponse, type Pins, type ReportData, type Segment, type Side } from "./api";
 import { StatusBadge } from "./StatusBadge";
 import { Watch } from "./Watch";
 import { Flags } from "./Flags";
@@ -17,9 +17,12 @@ const SPLIT = {
   pair_s: { label: "Pairing and opening", color: "var(--chart-3)" },
 };
 
-function phrase(row: HeadlineRow | undefined, more: string, less: string, noun: string) {
-  if (!row?.change) return null;
-  const n = parseInt(row.change.replace(/[+%]/g, ""), 10);
+// Lines and bars for the first, second and third version.
+const SIDE_COLORS = ["var(--muted-foreground)", "var(--chart-1)", "var(--chart-4)"];
+
+function phrase(change: string | null | undefined, more: string, less: string, noun: string) {
+  if (!change) return null;
+  const n = parseInt(change.replace(/[+%]/g, ""), 10);
   if (n === 0) return `the same ${noun}`;
   return `${Math.abs(n)}% ${n < 0 ? less : more} ${noun}`;
 }
@@ -35,9 +38,13 @@ function Change({ value }: { value: string | null }) {
 export function conclusion({ report, comparison }: ComparisonResponse) {
   const calls = report.headline.find((h) => h.measure === "uip calls");
   const time = report.headline.find((h) => h.measure === "Agent time");
-  const parts = [phrase(calls, "more", "fewer", "uip calls"), phrase(time, "more", "less", "agent time")].filter(Boolean);
-  if (!parts.length) return "Nothing to compare yet: a side has no completed runs.";
-  return `After used ${parts.join(" and ")} than before (medians of ${comparison.runs} runs per side).`;
+  const [base, ...others] = report.sides;
+  const lines = others.flatMap((s) => {
+    const parts = [phrase(calls?.changes[s], "more", "fewer", "uip calls"), phrase(time?.changes[s], "more", "less", "agent time")].filter(Boolean);
+    return parts.length ? [`${sideName(s)} used ${parts.join(" and ")} than ${sideName(base)}`] : [];
+  });
+  if (!lines.length) return "Nothing to compare yet: a side has no completed runs.";
+  return `${lines.join("; ")} (medians of ${comparison.runs} runs per side).`;
 }
 
 const KIND = { tool: "tool_s", model: "other_s", pair: "pair_s" } as const;
@@ -93,18 +100,16 @@ function Bars({ rows }: { rows: Row[] }) {
   );
 }
 
-const SIDE_NAME = { before: "Before", after: "After" } as const;
-
-function timelineRows(timelines: ReportData["timelines"]): Row[] {
-  return (["before", "after"] as const).flatMap((s) => {
+function timelineRows(sides: Side[], timelines: ReportData["timelines"]): Row[] {
+  return sides.flatMap((s) => {
     const t = timelines[s];
-    return t ? [{ label: `${SIDE_NAME[s]}, run ${t.n}`, side: SIDE_NAME[s], segments: t.segments }] : [];
+    return t ? [{ label: `${sideName(s)}, run ${t.n}`, side: sideName(s), segments: t.segments }] : [];
   });
 }
 
 // Totals as three segments in a row: tools, then model, then pairing.
-function totalRows(split: ReportData["time_split"]): Row[] {
-  return (["before", "after"] as const).flatMap((s) => {
+function totalRows(sides: Side[], split: ReportData["time_split"]): Row[] {
+  return sides.flatMap((s) => {
     let at = 0;
     const segments = (["tool", "model", "pair"] as const).flatMap((kind) => {
       const value = split[s][KIND[kind]];
@@ -113,7 +118,7 @@ function totalRows(split: ReportData["time_split"]): Row[] {
       at += value;
       return [seg];
     });
-    return segments.length ? [{ label: SIDE_NAME[s], side: SIDE_NAME[s], segments }] : [];
+    return segments.length ? [{ label: sideName(s), side: sideName(s), segments }] : [];
   });
 }
 
@@ -133,12 +138,13 @@ type CommandRow = ReportData["by_command"][number];
 
 const SORTS = { most: "Most first", least: "Least first", change: "Biggest change", name: "Name" } as const;
 
-type Sides = (r: CommandRow) => [number, number];
+type Sides = (r: CommandRow) => number[];
 
 function sortRows(rows: CommandRow[], sort: keyof typeof SORTS, sides: Sides) {
   const key = (r: CommandRow) => {
-    const [b, a] = sides(r);
-    return sort === "least" ? Math.max(b, a) : sort === "change" ? -Math.abs(a - b) : -Math.max(b, a);
+    const values = sides(r);
+    const most = Math.max(...values);
+    return sort === "least" ? most : sort === "change" ? -(most - Math.min(...values)) : -most;
   };
   return [...rows].sort((x, y) => (sort === "name" ? 0 : key(x) - key(y)) || x.command.localeCompare(y.command));
 }
@@ -171,19 +177,19 @@ function KindFilter({ rows, sides, label, children }: {
   );
 }
 
-function ByCommand({ rows }: { rows: CommandRow[] }) {
+function ByCommand({ rows, sides }: { rows: CommandRow[]; sides: Side[] }) {
   return (
-    <KindFilter rows={rows} label="Sort calls" sides={(r) => [r.before, r.after]}>
+    <KindFilter rows={rows} label="Sort calls" sides={(r) => sides.map((s) => r.calls[s] ?? 0)}>
       {(shown) => (
         <Table data-testid="by-command">
           <TableHeader><TableRow>
-            <TableHead>Command</TableHead><TableHead>Before</TableHead><TableHead>After</TableHead>
+            <TableHead>Command</TableHead>{sides.map((s) => <TableHead key={s}>{sideName(s)}</TableHead>)}
           </TableRow></TableHeader>
           <TableBody>
             {shown.map((r) => (
               <TableRow key={r.command}>
                 <TableCell className="font-mono text-sm">{r.command}</TableCell>
-                <TableCell>{r.before}</TableCell><TableCell>{r.after}</TableCell>
+                {sides.map((s) => <TableCell key={s}>{r.calls[s] ?? 0}</TableCell>)}
               </TableRow>
             ))}
           </TableBody>
@@ -193,13 +199,11 @@ function ByCommand({ rows }: { rows: CommandRow[] }) {
   );
 }
 
-const BEFORE_COLOR = "var(--muted-foreground)";
-const AFTER_COLOR = "var(--chart-1)";
-
-// Each row draws before and after on one scale so lengths compare across rows.
-function TimeByCommand({ rows }: { rows: CommandRow[] }) {
-  const timed = rows.filter((r) => (r.before_s ?? 0) + (r.after_s ?? 0) > 0);
-  const most = Math.max(...timed.map((r) => Math.max(r.before_s ?? 0, r.after_s ?? 0)), 1);
+// Each row draws every side on one scale so lengths compare across rows.
+function TimeByCommand({ rows, sides }: { rows: CommandRow[]; sides: Side[] }) {
+  const time = (r: CommandRow) => sides.map((s) => r.seconds[s] ?? 0);
+  const timed = rows.filter((r) => time(r).some(Boolean));
+  const most = Math.max(...timed.flatMap(time), 1);
   const bar = (value: number, color: string) => (
     <div className="flex items-center gap-2">
       <div className="h-2.5 rounded-sm" style={{ width: `${(value / most) * 100}%`, minWidth: value ? 2 : 0, background: color }} />
@@ -207,12 +211,13 @@ function TimeByCommand({ rows }: { rows: CommandRow[] }) {
     </div>
   );
   return (
-    <KindFilter rows={timed} label="Sort time" sides={(r) => [r.before_s ?? 0, r.after_s ?? 0]}>
+    <KindFilter rows={timed} label="Sort time" sides={time}>
       {(shown) => (
         <>
           <div className="flex flex-wrap gap-4 text-sm">
-            <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm" style={{ background: BEFORE_COLOR }} />Before</span>
-            <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm" style={{ background: AFTER_COLOR }} />After</span>
+            {sides.map((s, i) => (
+              <span key={s} className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm" style={{ background: SIDE_COLORS[i] }} />{sideName(s)}</span>
+            ))}
           </div>
           <Table data-testid="time-by-command">
             <TableHeader><TableRow>
@@ -223,8 +228,7 @@ function TimeByCommand({ rows }: { rows: CommandRow[] }) {
                 <TableRow key={r.command}>
                   <TableCell className="font-mono text-sm">{r.command}</TableCell>
                   <TableCell className="flex flex-col gap-1">
-                    {bar(r.before_s ?? 0, BEFORE_COLOR)}
-                    {bar(r.after_s ?? 0, AFTER_COLOR)}
+                    {sides.map((s, i) => <div key={s}>{bar(r.seconds[s] ?? 0, SIDE_COLORS[i])}</div>)}
                   </TableCell>
                 </TableRow>
               ))}
@@ -250,22 +254,27 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 const PIN_LABELS = [["cli", "CLI"], ["skills", "Skills"], ["sdk", "Builder SDK"], ["claude", "Claude Code"]] as const;
 
-function SetupTable({ before, after }: { before: Pins | null; after: Pins | null }) {
+// "changed" marks a package that differs from the first version, the baseline.
+function SetupTable({ sides, pins }: { sides: Side[]; pins: Record<Side, Pins | null> }) {
   return (
     <Table>
       <TableHeader><TableRow>
-        <TableHead>Package</TableHead><TableHead>Before</TableHead><TableHead>After</TableHead>
+        <TableHead>Package</TableHead>{sides.map((s) => <TableHead key={s}>{sideName(s)}</TableHead>)}
       </TableRow></TableHeader>
       <TableBody>
         {PIN_LABELS.map(([k, label]) => {
-          const b = before?.[k] ?? "–", a = after?.[k] ?? "–";
+          const base = pins[sides[0]]?.[k] ?? "–";
           return (
             <TableRow key={k}>
               <TableCell>{label}</TableCell>
-              <TableCell className="font-mono text-sm">{b}</TableCell>
-              <TableCell className="font-mono text-sm">
-                <span className="flex items-center gap-2">{a}{b !== a && <Badge variant="info">changed</Badge>}</span>
-              </TableCell>
+              {sides.map((s, i) => {
+                const value = pins[s]?.[k] ?? "–";
+                return (
+                  <TableCell key={s} className="font-mono text-sm">
+                    <span className="flex items-center gap-2">{value}{i > 0 && value !== base && <Badge variant="info">changed</Badge>}</span>
+                  </TableCell>
+                );
+              })}
             </TableRow>
           );
         })}
@@ -277,8 +286,9 @@ function SetupTable({ before, after }: { before: Pins | null; after: Pins | null
 export function Report({ data }: { data: ComparisonResponse }) {
   const { comparison: c, report } = data;
   const [message, setMessage] = useState<string | null>(null);
-  const split = (["before", "after"] as const).map((side) => ({ side, ...report.time_split[side] }));
-  const runs = [...c.runs_state].sort((a, b) => a.side.localeCompare(b.side) * -1 || a.n - b.n);
+  const sides = report.sides;
+  const split = sides.map((side) => ({ side, ...report.time_split[side] }));
+  const runs = [...c.runs_state].sort((a, b) => sides.indexOf(a.side) - sides.indexOf(b.side) || a.n - b.n);
   const urls = runs.filter((r) => r.url && !r.deleted).length;
 
   async function remove() {
@@ -303,7 +313,7 @@ export function Report({ data }: { data: ComparisonResponse }) {
       <div className="grid gap-4 xl:grid-cols-[2fr_3fr]">
       <Section title="Setup">
         <div className="flex flex-col gap-3">
-          <SetupTable before={c.sides.before.resolved} after={c.sides.after.resolved} />
+          <SetupTable sides={sides} pins={Object.fromEntries(sides.map((s) => [s, c.sides[s].resolved]))} />
           <div className="flex flex-col gap-2">
             <div className="font-medium">Your prompt</div>
             <p className="max-w-prose whitespace-pre-wrap border-l-2 border-primary pl-3 text-sm">{c.prompt}</p>
@@ -323,18 +333,23 @@ export function Report({ data }: { data: ComparisonResponse }) {
       <Section title="Medians">
         <Table>
           <TableHeader><TableRow>
-            <TableHead>Measure</TableHead><TableHead>Before</TableHead><TableHead>After</TableHead>
-            <TableHead>Change</TableHead><TableHead className="whitespace-nowrap">Before range</TableHead><TableHead className="whitespace-nowrap">After range</TableHead>
+            <TableHead>Measure</TableHead>
+            {sides.map((s, i) => <TableHead key={s} className="whitespace-nowrap">{sideName(s)}{i === 0 && sides.length > 2 ? " (baseline)" : ""}</TableHead>)}
           </TableRow></TableHeader>
           <TableBody>
             {report.headline.map((h) => (
               <TableRow key={h.measure}>
                 <TableCell>{h.measure}</TableCell>
-                <TableCell className="whitespace-nowrap">{h.measure === "Agent time" && typeof h.before === "number" ? seconds(h.before) : h.before ?? "–"}</TableCell>
-                <TableCell className="whitespace-nowrap">{h.measure === "Agent time" && typeof h.after === "number" ? seconds(h.after) : h.after ?? "–"}</TableCell>
-                <TableCell className="whitespace-nowrap"><Change value={h.change} /></TableCell>
-                <TableCell className="whitespace-nowrap text-muted-foreground">{h.before_range ?? "–"}</TableCell>
-                <TableCell className="whitespace-nowrap text-muted-foreground">{h.after_range ?? "–"}</TableCell>
+                {sides.map((s, i) => {
+                  const v = h.values[s];
+                  return (
+                    <TableCell key={s} className="whitespace-nowrap align-top">
+                      <div>{h.measure === "Agent time" && typeof v === "number" ? seconds(v) : v ?? "–"}</div>
+                      {i > 0 && h.measure !== "Runs passed" && <div className="mt-1"><Change value={h.changes[s]} /></div>}
+                      {h.ranges[s] && <div className="mt-1 text-xs text-muted-foreground">{h.ranges[s]}</div>}
+                    </TableCell>
+                  );
+                })}
               </TableRow>
             ))}
           </TableBody>
@@ -343,16 +358,16 @@ export function Report({ data }: { data: ComparisonResponse }) {
       </div>
 
       <Section title="Feature flags">
-        <Flags rows={data.flags ?? []} />
+        <Flags rows={data.flags ?? []} sides={sides} />
       </Section>
 
       <Section title="In order (each side's median-length run)">
-        <Bars rows={timelineRows(report.timelines)} />
+        <Bars rows={timelineRows(sides, report.timelines)} />
       </Section>
 
       <Section title="Where the time went, in total (medians, seconds)">
         <div className="grid items-start gap-4 lg:grid-cols-2">
-          <div data-testid="totals"><Bars rows={totalRows(report.time_split)} /></div>
+          <div data-testid="totals"><Bars rows={totalRows(sides, report.time_split)} /></div>
           <Table>
             <TableHeader><TableRow>
               <TableHead>Side</TableHead>
@@ -361,7 +376,7 @@ export function Report({ data }: { data: ComparisonResponse }) {
             <TableBody>
               {split.map((s) => (
                 <TableRow key={s.side}>
-                  <TableCell>{s.side === "before" ? "Before" : "After"}</TableCell>
+                  <TableCell>{sideName(s.side)}</TableCell>
                   <TableCell>{seconds(s.tool_s)}</TableCell>
                   <TableCell>{seconds(s.other_s)}</TableCell>
                   <TableCell>{seconds(s.pair_s)}</TableCell>
@@ -374,11 +389,11 @@ export function Report({ data }: { data: ComparisonResponse }) {
 
       <div className="grid gap-4 xl:grid-cols-2">
       <Section title="Calls by command (medians)">
-        <ByCommand rows={report.by_command} />
+        <ByCommand rows={report.by_command} sides={sides} />
       </Section>
 
       <Section title="Time by command (medians)">
-        <TimeByCommand rows={report.by_command} />
+        <TimeByCommand rows={report.by_command} sides={sides} />
       </Section>
       </div>
 
@@ -396,7 +411,7 @@ export function Report({ data }: { data: ComparisonResponse }) {
           <TableBody>
             {runs.map((r) => (
               <TableRow key={`${r.side}-${r.n}`}>
-                <TableCell>{r.side}</TableCell>
+                <TableCell>{sideName(r.side)}</TableCell>
                 <TableCell>{r.n}</TableCell>
                 <TableCell>
                   <StatusBadge status={r.status} />

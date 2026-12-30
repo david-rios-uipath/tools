@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from bench import runner, store
 
-INPUTS = {"before": {"cli": "1.208.0"}, "after": {"cli": "1.209.0"}, "prompt": "make a flow", "runs": 5,
+INPUTS = {"versions": [{"cli": "1.208.0"}, {"cli": "1.209.0"}], "prompt": "make a flow", "runs": 5,
           "model": "claude-sonnet-5-6", "timeout_s": 600}
 
 
@@ -85,15 +85,21 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(len(ops.started), 10)
         self.assertEqual((ops.max_running, ops.max_per_side), (2, 1))
         self.assertEqual({r["status"] for r in c["runs_state"]}, {"failed"})  # fake runs have no transcript
-        self.assertEqual(c["sides"]["after"]["resolved"]["cli"], "1.209.0")
+        self.assertEqual(c["sides"]["b"]["resolved"]["cli"], "1.209.0")
+
+    def test_three_versions_run_side_by_side_in_order(self):
+        c = wait_done(runner.start({**INPUTS, "runs": 2, "versions": [{"cli": "1"}, {"cli": "2"}, {"cli": "3"}]}, ops=FakeOps()))
+        self.assertEqual(list(c["sides"]), ["a", "b", "c"])
+        self.assertEqual(sorted((r["side"], r["n"]) for r in c["runs_state"]), [(s, n) for s in "abc" for n in (1, 2)])
+        self.assertEqual(c["sides"]["c"]["resolved"]["cli"], "3")
         for run in c["runs_state"]:
             self.assertLessEqual(run["started"], run["ended"])  # the UI shows elapsed time
 
     def test_a_failed_run_is_kept_and_not_retried(self):
-        ops = FakeOps(fail=["before-2"])
+        ops = FakeOps(fail=["a-2"])
         c = wait_done(runner.start(INPUTS, ops=ops))
         self.assertEqual(len(ops.started), 10)
-        run = next(r for r in c["runs_state"] if (r["side"], r["n"]) == ("before", 2))
+        run = next(r for r in c["runs_state"] if (r["side"], r["n"]) == ("a", 2))
         self.assertEqual((run["status"], run["reason"]), ("failed", "pairing timed out"))
 
     def test_a_build_failure_ends_the_comparison_before_any_run(self):
@@ -115,9 +121,9 @@ class RunnerTests(unittest.TestCase):
 
     def test_recover_marks_interrupted_runs_and_removes_containers(self):
         c = store.new_comparison({**INPUTS, "sides": {}})
-        c.update(status="running", runs_state=[{"side": "before", "n": 1, "status": "running"},
-                                              {"side": "after", "n": 1, "status": "queued"},
-                                              {"side": "before", "n": 2, "status": "passed"}])
+        c.update(status="running", runs_state=[{"side": "a", "n": 1, "status": "running"},
+                                              {"side": "b", "n": 1, "status": "queued"},
+                                              {"side": "a", "n": 2, "status": "passed"}])
         store.save_comparison(c)
         ops = FakeOps()
         runner.recover(ops=ops)
@@ -128,7 +134,7 @@ class RunnerTests(unittest.TestCase):
 
     def test_a_finished_comparison_keeps_only_the_latest_two_comparisons_images(self):
         for cli in ("old", "mid"):
-            store.save_comparison({**store.new_comparison({**INPUTS, "sides": {"after": {"tag": f"agent-bench:{cli}"}}}),
+            store.save_comparison({**store.new_comparison({**INPUTS, "sides": {"b": {"tag": f"agent-bench:{cli}"}}}),
                                    "status": "done"})
             time.sleep(0.002)  # distinct created times
         ops = FakeOps()
@@ -152,7 +158,9 @@ class RunnerTests(unittest.TestCase):
         self.assertFalse(ops.pruned.is_set())
 
     def test_invalid_inputs_are_refused(self):
-        for bad in ({"runs": 0}, {"runs": 21}, {"prompt": "  "}, {"timeout_s": 10}, {"model": "a b"}):
+        one, four = [{"cli": "1"}], [{"cli": "1"}] * 4
+        for bad in ({"runs": 0}, {"runs": 21}, {"prompt": "  "}, {"timeout_s": 10}, {"model": "a b"},
+                    {"versions": one}, {"versions": four}, {"versions": None}):
             with self.assertRaises(ValueError):
                 runner.start({**INPUTS, **bad}, ops=FakeOps())
 
@@ -160,13 +168,13 @@ class RunnerTests(unittest.TestCase):
 class DeleteAutomationsTests(RunnerTests):
     def test_runs_without_a_url_are_skipped_and_deleted_runs_are_marked(self):
         a, b = "00000000-0000-4000-8000-000000000002", "95963492-0000-4000-8000-000000000001"
-        c = store.new_comparison({**INPUTS, "sides": {"before": {"tag": "agent-bench:1"}, "after": {"tag": "agent-bench:2"}}})
+        c = store.new_comparison({**INPUTS, "sides": {"a": {"tag": "agent-bench:1"}, "b": {"tag": "agent-bench:2"}}})
         base = "https://maestro.alpha.uipath.com/automations/"
         c["runs_state"] = [
-            {"side": "before", "n": 1, "status": "passed", "url": base + a + "/edit?project=p", "deleted": False},
-            {"side": "after", "n": 1, "status": "failed", "url": None, "deleted": False},
-            {"side": "after", "n": 2, "status": "passed", "url": base + b + "/edit", "deleted": False},
-            {"side": "before", "n": 2, "status": "passed", "url": "https://evil.example/automations/" + a + "/edit", "deleted": False},
+            {"side": "a", "n": 1, "status": "passed", "url": base + a + "/edit?project=p", "deleted": False},
+            {"side": "b", "n": 1, "status": "failed", "url": None, "deleted": False},
+            {"side": "b", "n": 2, "status": "passed", "url": base + b + "/edit", "deleted": False},
+            {"side": "a", "n": 2, "status": "passed", "url": "https://evil.example/automations/" + a + "/edit", "deleted": False},
         ]
         c["status"] = "done"
         store.save_comparison(c)

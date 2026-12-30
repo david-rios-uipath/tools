@@ -24,7 +24,7 @@ const comparison = {
 
 it("shows the steps, both sides by column, and numbers for finished runs", () => {
   render(<Progress comparison={comparison} buildTail={{ before: null, after: null }} />);
-  expect(screen.getByText("Build both setups")).toBeInTheDocument();
+  expect(screen.getByText("Build each setup")).toBeInTheDocument();
   expect(screen.getByText("Sign in the test account")).toBeInTheDocument();
   expect(screen.getByText(/CLI 1.209.0/)).toBeInTheDocument();
   expect(screen.getByText(/25 uip calls · 10 fix calls/)).toBeInTheDocument();

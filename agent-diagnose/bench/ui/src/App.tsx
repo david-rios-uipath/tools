@@ -48,7 +48,7 @@ function ComparisonPage({ id }: { id: string }) {
   return (
     <>
       {c.reason && <Alert variant="destructive"><AlertDescription>{c.reason}</AlertDescription></Alert>}
-      {FINAL.includes(c.status) ? <Report data={data} /> : <Progress comparison={c} buildTail={data.build_tail ?? { before: null, after: null }} />}
+      {FINAL.includes(c.status) ? <Report data={data} /> : <Progress comparison={c} buildTail={data.build_tail ?? {}} />}
     </>
   );
 }

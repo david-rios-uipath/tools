@@ -42,7 +42,8 @@ class ReportTests(unittest.TestCase):
     def test_medians_changes_and_ranges(self):
         r = report(comparison(before_calls=[25, 27, 24, 30, 25], after_calls=[14, 15, 14, 13, 16]))
         row = self.row(r, "uip calls")
-        self.assertEqual((row["before"], row["after"], row["change"], row["before_range"]), (25, 14, "-44%", "24 to 30"))
+        self.assertEqual((row["values"], row["changes"], row["ranges"]["before"]),
+                         ({"before": 25, "after": 14}, {"after": "-44%"}, "24 to 30"))
 
     def test_headline_measures_come_in_order(self):
         self.assertEqual([h["measure"] for h in report(comparison())["headline"]],
@@ -51,8 +52,8 @@ class ReportTests(unittest.TestCase):
     def test_a_side_with_no_completed_runs_reports_that_and_does_not_crash(self):
         r = report(comparison(before_calls=[25], after_calls=[], after_status="failed"))
         self.assertEqual(r["completed"], {"before": 1, "after": 0})
-        self.assertIsNone(r["headline"][0]["after"])
-        self.assertIsNone(r["headline"][0]["change"])
+        self.assertIsNone(r["headline"][0]["values"]["after"])
+        self.assertIsNone(r["headline"][0]["changes"]["after"])
         self.assertIn("no completed runs", r["trust"])
 
     def test_overlapping_time_ranges_are_called_out(self):
@@ -65,17 +66,33 @@ class ReportTests(unittest.TestCase):
 
     def test_a_zero_before_median_gives_a_difference_not_a_percentage(self):
         row = self.row(report(comparison(fix=((0,), (0,)))), "Fix calls")
-        self.assertEqual(row["change"], "0")
+        self.assertEqual(row["changes"]["after"], "0")
         row = self.row(report(comparison(fix=((10,), (0,)))), "Fix calls")
-        self.assertEqual(row["change"], "-10")
+        self.assertEqual(row["changes"]["after"], "-10")
 
     def test_runs_passed_counts_all_runs_on_each_side(self):
         row = self.row(report(comparison(before_calls=[25, 25], after_calls=[14, 14], after_status="not verified")), "Runs passed")
-        self.assertEqual((row["before"], row["after"]), ("2 of 2", "0 of 2"))
+        self.assertEqual(row["values"], {"before": "2 of 2", "after": "0 of 2"})
 
     def test_calls_by_command_are_sorted_by_the_larger_side(self):
         r = report(comparison(before_calls=[25], after_calls=[14]))
-        self.assertEqual(r["by_command"][0], {"command": "uip maestro flow merge", "before": 5, "after": 2, "before_s": 0, "after_s": 0})
+        self.assertEqual(r["by_command"][0], {"command": "uip maestro flow merge", "calls": {"before": 5, "after": 2},
+                                              "seconds": {"before": 0, "after": 0}})
+
+    def test_three_versions_each_compare_against_the_first(self):
+        c = comparison(before_calls=[20, 20, 20], after_calls=[10, 10, 10], before_time=[100] * 3, after_time=[50] * 3)
+        c["sides"] = {"a": c["sides"]["before"], "b": c["sides"]["after"], "c": c["sides"]["after"]}
+        for r in c["runs_state"]:
+            r["side"] = {"before": "a", "after": "b"}[r["side"]]
+        c["runs_state"] += [{**r, "side": "c", "metrics": {**r["metrics"], "uip_calls": 30, "agent_s": 100}}
+                            for r in c["runs_state"] if r["side"] == "b"]
+        r = report(c)
+        self.assertEqual(r["sides"], ["a", "b", "c"])
+        row = self.row(r, "uip calls")
+        self.assertEqual((row["values"], row["changes"]), ({"a": 20, "b": 10, "c": 30}, {"b": "-50%", "c": "+50%"}))
+        self.assertIn("3 of 3 A runs, 3 of 3 B runs and 3 of 3 C runs completed.", r["trust"])
+        self.assertIn("Every B run was faster than every A run.", r["trust"])
+        self.assertIn("The C and A time ranges overlap", r["trust"])
 
 
 class StoreTests(unittest.TestCase):
@@ -133,4 +150,4 @@ class TimeByCommandReportTests(unittest.TestCase):
         for r in c["runs_state"]:
             r["metrics"]["time_by_command"] = {"uip maestro flow merge": 4.0 if r["side"] == "before" else 1.0}
         row = next(r for r in report(c)["by_command"] if r["command"] == "uip maestro flow merge")
-        self.assertEqual((row["before_s"], row["after_s"]), (4.0, 1.0))
+        self.assertEqual(row["seconds"], {"before": 4.0, "after": 1.0})

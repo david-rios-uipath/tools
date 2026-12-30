@@ -1,4 +1,4 @@
-"""Compare the Automate page's feature flags, as each run saved them, between the two sides."""
+"""Compare the Automate page's feature flags, as each run saved them, between the sides."""
 import json
 from pathlib import Path
 
@@ -18,9 +18,9 @@ def _run_flags(path: Path):
     return flags
 
 
-def side_flags(runs_dir: Path):
+def side_flags(runs_dir: Path, sides):
     """One row per flag: its value on each side, and whether it differs between sides or runs."""
-    seen = {"before": [], "after": []}
+    seen = {s: [] for s in sides}
     for path in sorted(runs_dir.glob("*/flags.json")):
         side = path.parent.name.split("-")[0]
         if side in seen and not path.is_symlink() and (flags := _run_flags(path)) is not None:
@@ -28,11 +28,11 @@ def side_flags(runs_dir: Path):
     keys = sorted({k for runs in seen.values() for flags in runs for k in flags})
     rows = []
     for key in keys:
-        row = {"key": key}
+        shown = {}
         for side, runs in seen.items():
             values = sorted({flags.get(key, "–") for flags in runs})
-            row[side] = "not recorded" if not runs else values[0] if len(values) == 1 else ", ".join(values) + " (varies)"
+            shown[side] = "not recorded" if not runs else values[0] if len(values) == 1 else ", ".join(values) + " (varies)"
         recorded = all(seen.values())
-        row["differs"] = (recorded and row["before"] != row["after"]) or "(varies)" in row["before"] + row["after"]
-        rows.append(row)
+        differs = (recorded and len(set(shown.values())) > 1) or any("(varies)" in v for v in shown.values())
+        rows.append({"key": key, "values": shown, "differs": differs})
     return rows

@@ -23,7 +23,7 @@ export function Past({ items }: { items: Summary[] }) {
                   </TableCell>
                   <TableCell className="max-w-80 truncate">{c.prompt}</TableCell>
                   <TableCell><StatusBadge status={c.status} /></TableCell>
-                  <TableCell className="whitespace-nowrap">{c.completed.before} and {c.completed.after} of {c.runs}</TableCell>
+                  <TableCell className="whitespace-nowrap">{Object.values(c.completed).join(" / ")} of {c.runs}</TableCell>
                   <TableCell>{c.headline_change ?? "–"}</TableCell>
                 </TableRow>
               ))}

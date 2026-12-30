@@ -30,7 +30,7 @@ ROUTES = {
     "comparison": re.compile(rf"^/api/comparisons/{COMPARISON}$"),
     "stop": re.compile(rf"^/api/comparisons/{COMPARISON}/stop$"),
     "delete": re.compile(rf"^/api/comparisons/{COMPARISON}/delete-automations$"),
-    "file": re.compile(rf"^/files/{COMPARISON}/(before|after)-(\d{{1,2}})/([a-z]+\.[a-z]+)$"),
+    "file": re.compile(rf"^/files/{COMPARISON}/([a-z]+)-(\d{{1,2}})/([a-z]+\.[a-z]+)$"),
 }
 NO_UI = b"The UI is not built yet. Run: cd bench/ui && npm ci && npm run build"
 
@@ -47,15 +47,15 @@ def _cached(fn, seconds):
 
 def _summary(c):
     data = compare.report(c)
-    calls = data["headline"][0]
+    changes = [v for v in data["headline"][0]["changes"].values() if v]
     return {k: c.get(k) for k in ("id", "created", "prompt", "status", "runs")} | {
-        "completed": data["completed"], "headline_change": calls["change"]}
+        "completed": data["completed"], "headline_change": " / ".join(changes) or None}
 
 
-def _build_tail(cid):
+def _build_tail(cid, sides):
     """The last line of each side's build log, so a long build shows it is moving."""
     tail = {}
-    for side in ("before", "after"):
+    for side in sides:
         log = store.ROOT / cid / f"build-{side}.log"
         lines = [l for l in log.read_text(errors="replace").splitlines() if l.strip()] if log.is_file() else []
         tail[side] = lines[-1][:200] if lines else None
@@ -112,8 +112,8 @@ def make_server(port, key, runner=default_runner, versions=_cached(all_versions,
                     return self.send(200, [_summary(c) for c in store.list_comparisons()])
                 if m := ROUTES["comparison"].match(path):
                     c = store.load_comparison(m[1])
-                    return self.send(200, {"comparison": c, "report": compare.report(c), "build_tail": _build_tail(m[1]),
-                                          "flags": side_flags(store.run_dir(m[1], "before", 1).parent)})
+                    return self.send(200, {"comparison": c, "report": compare.report(c), "build_tail": _build_tail(m[1], c["sides"]),
+                                          "flags": side_flags(store.ROOT / m[1] / "runs", list(c["sides"]))})
                 if m := ROUTES["file"].match(path):
                     return self.file(m[1], m[2], int(m[3]), m[4])
             except (KeyError, ValueError):

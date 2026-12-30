@@ -22,17 +22,28 @@ class FlagsTests(unittest.TestCase):
         run(root / "before-2", {"a": True, "b": True, "c": 1})
         run(root / "after-1", {"a": False, "b": False, "c": 1}, {"c": 2})
         (root / "after-2").mkdir()  # a run that never saved flags is skipped
-        rows = {r["key"]: r for r in side_flags(root)}
-        self.assertEqual(rows["a"], {"key": "a", "before": "true", "after": "false", "differs": True})
-        self.assertEqual(rows["b"], {"key": "b", "before": "false, true (varies)", "after": "false", "differs": True})
-        self.assertEqual(rows["c"], {"key": "c", "before": "1", "after": "2 (local override)", "differs": True})
+        rows = {r["key"]: r for r in side_flags(root, ["before", "after"])}
+        self.assertEqual(rows["a"], {"key": "a", "values": {"before": "true", "after": "false"}, "differs": True})
+        self.assertEqual(rows["b"], {"key": "b", "values": {"before": "false, true (varies)", "after": "false"}, "differs": True})
+        self.assertEqual(rows["c"], {"key": "c", "values": {"before": "1", "after": "2 (local override)"}, "differs": True})
 
     def test_no_flags_recorded_gives_no_rows(self):
-        self.assertEqual(side_flags(Path(tempfile.mkdtemp())), [])
+        self.assertEqual(side_flags(Path(tempfile.mkdtemp()), ["a", "b"]), [])
 
 
 class OneSideTests(unittest.TestCase):
     def test_a_side_without_recorded_flags_is_not_a_difference(self):
         root = Path(tempfile.mkdtemp())
         run(root / "after-1", {"a": True})
-        self.assertEqual(side_flags(root), [{"key": "a", "before": "not recorded", "after": "true", "differs": False}])
+        self.assertEqual(side_flags(root, ["before", "after"]), [{"key": "a", "values": {"before": "not recorded", "after": "true"}, "differs": False}])
+
+
+class ThreeSidesTests(unittest.TestCase):
+    def test_a_flag_differs_when_any_version_differs(self):
+        root = Path(tempfile.mkdtemp())
+        run(root / "a-1", {"x": True, "y": True})
+        run(root / "b-1", {"x": True, "y": True})
+        run(root / "c-1", {"x": False, "y": True})
+        rows = {r["key"]: r for r in side_flags(root, ["a", "b", "c"])}
+        self.assertTrue(rows["x"]["differs"])
+        self.assertFalse(rows["y"]["differs"])

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@uipath/apollo-wind";
-import { fileUrl, type Comparison, type Run } from "./api";
+import { fileUrl, sideName, type Comparison, type Run } from "./api";
 
 type Line = { t: number; kind: "text" | "call" | "result"; text: string; error: boolean };
 
@@ -25,7 +25,7 @@ export function Watch({ comparison }: { comparison: Comparison }) {
         <SelectContent>
           {runs.map((r) => (
             <SelectItem key={`${r.side}-${r.n}`} value={`${r.side}-${r.n}`}>
-              {r.side === "before" ? "Before" : "After"} run {r.n} ({r.status})
+              {sideName(r.side)} run {r.n} ({r.status})
             </SelectItem>
           ))}
         </SelectContent>

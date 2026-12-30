@@ -10,7 +10,7 @@ from pathlib import Path
 
 ROOT = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "agent-diagnose" / "bench"
 ID = re.compile(r"^\d{8}-\d{6}-[0-9a-f]{4}$")
-SIDES = ("before", "after")
+SIDES = ("before", "after", "a", "b", "c")  # before and after: comparisons made before versions a to c
 
 
 def _path(comparison_id):

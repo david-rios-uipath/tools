@@ -650,6 +650,10 @@
   ]
  },
  "report": {
+  "sides": [
+   "before",
+   "after"
+  ],
   "timelines": {
    "before": {
     "n": 1,
@@ -705,93 +709,143 @@
   "headline": [
    {
     "measure": "uip calls",
-    "before": 25,
-    "after": 14,
-    "change": "-44%",
-    "before_range": "24 to 30",
-    "after_range": "13 to 15"
+    "values": {
+     "before": 25,
+     "after": 14
+    },
+    "ranges": {
+     "before": "24 to 30",
+     "after": "13 to 15"
+    },
+    "changes": {
+     "after": "-44%"
+    }
    },
    {
     "measure": "Fix calls",
-    "before": 10,
-    "after": 0,
-    "change": "-10",
-    "before_range": "10 to 10",
-    "after_range": "0 to 0"
+    "values": {
+     "before": 10,
+     "after": 0
+    },
+    "ranges": {
+     "before": "10 to 10",
+     "after": "0 to 0"
+    },
+    "changes": {
+     "after": "-10"
+    }
    },
    {
     "measure": "Errors in the first Issues check",
-    "before": 2,
-    "after": 0,
-    "change": "-2",
-    "before_range": "2 to 2",
-    "after_range": "0 to 0"
+    "values": {
+     "before": 2,
+     "after": 0
+    },
+    "ranges": {
+     "before": "2 to 2",
+     "after": "0 to 0"
+    },
+    "changes": {
+     "after": "-2"
+    }
    },
    {
     "measure": "Agent time",
-    "before": 131.5,
-    "after": 68.7,
-    "change": "-48%",
-    "before_range": "118 to 150.9",
-    "after_range": "64.8 to 72"
+    "values": {
+     "before": 131.5,
+     "after": 68.7
+    },
+    "ranges": {
+     "before": "118 to 150.9",
+     "after": "64.8 to 72"
+    },
+    "changes": {
+     "after": "-48%"
+    }
    },
    {
     "measure": "Tokens (output)",
-    "before": 7000,
-    "after": 3700,
-    "change": "-47%",
-    "before_range": "7000 to 7000",
-    "after_range": "3700 to 3700"
+    "values": {
+     "before": 7000,
+     "after": 3700
+    },
+    "ranges": {
+     "before": "7000 to 7000",
+     "after": "3700 to 3700"
+    },
+    "changes": {
+     "after": "-47%"
+    }
    },
    {
     "measure": "Runs passed",
-    "before": "5 of 5",
-    "after": "4 of 5",
-    "change": null,
-    "before_range": null,
-    "after_range": null
+    "changes": {},
+    "ranges": {
+     "before": null,
+     "after": null
+    },
+    "values": {
+     "before": "5 of 5",
+     "after": "4 of 5"
+    }
    }
   ],
   "by_command": [
    {
     "command": "MCP list-issues",
-    "before": 3,
-    "after": 1,
-    "before_s": 4,
-    "after_s": 4
+    "calls": {
+     "before": 3,
+     "after": 1
+    },
+    "seconds": {
+     "before": 4,
+     "after": 4
+    }
    },
    {
     "command": "uip maestro flow check",
-    "before": 3,
-    "after": 3,
-    "before_s": 9,
-    "after_s": 3
+    "calls": {
+     "before": 3,
+     "after": 3
+    },
+    "seconds": {
+     "before": 9,
+     "after": 3
+    }
    },
    {
     "command": "uip maestro flow merge",
-    "before": 3,
-    "after": 2,
-    "before_s": 0,
-    "after_s": 0
+    "calls": {
+     "before": 3,
+     "after": 2
+    },
+    "seconds": {
+     "before": 0,
+     "after": 0
+    }
    },
    {
     "command": "uip agent init",
-    "before": 1,
-    "after": 1,
-    "before_s": 2,
-    "after_s": 2
+    "calls": {
+     "before": 1,
+     "after": 1
+    },
+    "seconds": {
+     "before": 2,
+     "after": 2
+    }
    },
    {
     "command": "MCP run-flow",
-    "before": 0,
-    "after": 0,
-    "before_s": 0,
-    "after_s": 40
+    "calls": {
+     "before": 0,
+     "after": 0
+    },
+    "seconds": {
+     "before": 0,
+     "after": 40
+    }
    }
-  ],
-  "differs": [
-   "CLI 1.208.0 \u2192 1.209.0-preview.587",
-   "Skills 1.208.0 \u2192 1.209.0"
   ],
   "time_split": {
    "before": {

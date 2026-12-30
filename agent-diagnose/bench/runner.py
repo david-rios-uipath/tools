@@ -1,4 +1,4 @@
-"""Runs a comparison: builds both images, signs in once, then each side's runs in order, one per side at a time."""
+"""Runs a comparison: builds each version's image, signs in once, then each side's runs in order, one per side at a time."""
 
 import re
 import threading
@@ -12,6 +12,7 @@ from bench.sides import Side, parse_side
 
 MODEL = re.compile(r"^[\w.-]+$")
 FINAL = ("done", "stopped", "interrupted")
+SIDE_IDS = "abc"  # 2 to 3 versions; the first is the baseline
 KEEP_IMAGES_FOR = 2  # comparisons
 # Added to every prompt: the run tools are blocked too, this stops the agent hunting for another way.
 NO_RUN = "\n\nDo not run, debug or test the flow or any of its nodes. Finish once the Issues check is clear."
@@ -41,11 +42,14 @@ def _validate(inputs):
         raise ValueError("A prompt is required.")
     if not MODEL.match(str(inputs.get("model") or "")):
         raise ValueError("The model name is not valid.")
+    versions = inputs.get("versions")
+    if not isinstance(versions, list) or not 2 <= len(versions) <= len(SIDE_IDS):
+        raise ValueError(f"Compare 2 to {len(SIDE_IDS)} versions.")
 
 
 def start(inputs, ops=podman):
     _validate(inputs)
-    sides = {s: parse_side(inputs.get(s) or {}) for s in ("before", "after")}
+    sides = {s: parse_side(v or {}) for s, v in zip(SIDE_IDS, inputs["versions"])}
     runs = inputs["runs"]
     comparison = store.new_comparison({
         "prompt": inputs["prompt"].strip(), "runs": runs, "model": inputs["model"],
@@ -55,7 +59,7 @@ def start(inputs, ops=podman):
     cid = comparison["id"]
     _update(cid, lambda c: c.update(runs_state=[
         {"side": s, "n": n, "status": "queued", "reason": None, "metrics": None, "url": None, "deleted": False}
-        for n in range(1, runs + 1) for s in ("before", "after")]))
+        for n in range(1, runs + 1) for s in sides]))
     threading.Thread(target=_execute, args=(cid, sides, ops), daemon=True).start()
     return cid
 
@@ -114,7 +118,7 @@ def _execute(cid, sides, ops):
         _update(cid, record)
         _phase(cid, "build", "ended")
         _phase(cid, "sign_in", "started")
-        ops.sign_in(tags["before"])
+        ops.sign_in(tags[next(iter(sides))])
         _phase(cid, "sign_in", "ended")
         _phase(cid, "runs", "started")
         comparison = store.load_comparison(cid)
@@ -212,9 +216,9 @@ def delete_automations(cid, deleter=None, ops=podman):
     tag = next((s["tag"] for s in reversed(comparison["sides"].values()) if s.get("tag")), None)
     if deleter is None:
         ops.ensure_machine()
-        # The image may have been pruned since: rebuilding the after side is a no-op when it exists.
-        after = comparison["sides"]["after"]
-        tag = ops.build_image(Side(after["cli"], after.get("skills"), after["sdk"], after["claude"]),
+        # The image may have been pruned since: rebuilding the last side is a no-op when it exists.
+        last = list(comparison["sides"].values())[-1]
+        tag = ops.build_image(Side(last["cli"], last.get("skills"), last["sdk"], last["claude"]),
                               store.ROOT / cid / "build-delete.log")
         ops.sign_in(tag)
         deleter = ops.delete_automations

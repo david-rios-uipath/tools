@@ -35,66 +35,88 @@ def _change(before, after, kind):
     return f"{diff:+}" if diff else "0"
 
 
-def _sides(comparison):
-    runs = {"before": [], "after": []}
+LEGACY = {"before": "before", "after": "after"}
+
+
+def side_name(side):
+    """Old comparisons have before and after; new ones have versions a, b and c."""
+    return LEGACY.get(side, side.upper())
+
+
+def _runs(comparison):
+    runs = {s: [] for s in comparison["sides"]}
     for run in comparison.get("runs_state", []):
-        runs[run["side"]].append(run)
+        runs.setdefault(run["side"], []).append(run)
     return runs
 
 
 def report(comparison):
-    runs = _sides(comparison)
+    """Every version's medians; each later version also gets its change against the first, the baseline."""
+    runs = _runs(comparison)
+    sides = list(runs)
+    base, others = sides[0], sides[1:]
     done = {s: [r["metrics"] for r in rs if r["status"] in COMPLETED and r.get("metrics")] for s, rs in runs.items()}
     headline = []
     for measure, pick, kind in MEASURES:
-        values = {s: [pick(m) for m in done[s]] for s in done}
-        b, a = _median(values["before"]), _median(values["after"])
-        headline.append({"measure": measure, "before": b, "after": a, "change": _change(b, a, kind),
-                         "before_range": _range(values["before"]), "after_range": _range(values["after"])})
-    passed = {s: sum(r["status"] == "passed" for r in rs) for s, rs in runs.items()}
-    headline.append({"measure": "Runs passed", "before": f"{passed['before']} of {len(runs['before'])}",
-                     "after": f"{passed['after']} of {len(runs['after'])}", "change": None,
-                     "before_range": None, "after_range": None})
+        values = {s: [pick(m) for m in done[s]] for s in sides}
+        medians = {s: _median(values[s]) for s in sides}
+        headline.append({"measure": measure, "values": medians, "ranges": {s: _range(values[s]) for s in sides},
+                         "changes": {s: _change(medians[base], medians[s], kind) for s in others}})
+    headline.append({"measure": "Runs passed", "changes": {}, "ranges": {s: None for s in sides},
+                     "values": {s: f"{sum(r['status'] == 'passed' for r in runs[s])} of {len(runs[s])}" for s in sides}})
 
     commands = {}
-    for side in ("before", "after"):
+    for side in sides:
         names = {k for m in done[side] for k in (*m["by_command"], *m.get("time_by_command", {}))}
         for name in names:
-            commands.setdefault(name, {"command": name, "before": 0, "after": 0, "before_s": 0, "after_s": 0})
-            commands[name][side] = _median([m["by_command"].get(name, 0) for m in done[side]])
-            commands[name][f"{side}_s"] = _median([m.get("time_by_command", {}).get(name, 0) for m in done[side]])
-    by_command = sorted(commands.values(), key=lambda c: (-max(c["before"], c["after"]), c["command"]))
+            row = commands.setdefault(name, {"command": name, "calls": dict.fromkeys(sides, 0), "seconds": dict.fromkeys(sides, 0)})
+            row["calls"][side] = _median([m["by_command"].get(name, 0) for m in done[side]])
+            row["seconds"][side] = _median([m.get("time_by_command", {}).get(name, 0) for m in done[side]])
+    by_command = sorted(commands.values(), key=lambda c: (-max(c["calls"].values()), c["command"]))
 
     time_split = {s: {"tool_s": _median([m.get("tool_s") for m in done[s]]),
                       "other_s": _median([m.get("other_s") for m in done[s]]),
-                      "pair_s": _median([m.get("pair_s") for m in done[s]])} for s in done}
-    completed = {s: len(done[s]) for s in done}
+                      "pair_s": _median([m.get("pair_s") for m in done[s]])} for s in sides}
+    completed = {s: len(done[s]) for s in sides}
     timelines = {}
-    for side in ("before", "after"):
+    for side in sides:
         timed = sorted((r for r in runs[side] if r["status"] in COMPLETED and (r.get("metrics") or {}).get("timeline")),
                        key=lambda r: r["metrics"].get("agent_s") or 0)
         if timed:
             pick = timed[(len(timed) - 1) // 2]  # the median-length run, lower middle for even counts
             timelines[side] = {"n": pick["n"], "segments": pick["metrics"]["timeline"]}
-    return {"timelines": timelines, "headline": headline, "by_command": by_command, "time_split": time_split,
+    return {"sides": sides, "timelines": timelines, "headline": headline, "by_command": by_command, "time_split": time_split,
             "completed": completed, "trust": _trust(done, completed, runs)}
 
 
+def _list(parts):
+    return parts[0] if len(parts) == 1 else ", ".join(parts[:-1]) + " and " + parts[-1]
+
+
 def _trust(done, completed, runs):
-    counts = f"{completed['before']} of {len(runs['before'])} before runs and {completed['after']} of {len(runs['after'])} after runs completed."
-    empty = [s for s in ("before", "after") if not completed[s]]
+    sides = list(runs)
+    base, others = sides[0], sides[1:]
+    counts = _list([f"{completed[s]} of {len(runs[s])} {side_name(s)} runs" for s in sides]) + " completed."
+    empty = [side_name(s) for s in sides if not completed[s]]
     if empty:
-        return f"{counts} The {' and '.join(empty)} side has no completed runs, so there is nothing to compare yet."
-    failed = {s: len(runs[s]) - completed[s] for s in runs}
+        return f"{counts} The {_list(empty)} side{'s have' if len(empty) > 1 else ' has'} no completed runs, so there is nothing to compare yet."
+    failed = {s: len(runs[s]) - completed[s] for s in sides}
     caveat = (" Medians use only completed runs, and the sides failed a different number of times: check Runs passed."
-              if failed["before"] != failed["after"] else "")
+              if len(set(failed.values())) > 1 else "")
     if min(completed.values()) < 3:
         return f"{counts} With fewer than 3 completed runs on a side there are too few runs to tell a real difference from noise.{caveat}"
-    times = {s: [m["agent_s"] for m in done[s] if m.get("agent_s") is not None] for s in done}
-    if not times["before"] or not times["after"]:
+    times = {s: [m["agent_s"] for m in done[s] if m.get("agent_s") is not None] for s in sides}
+    if not all(times.values()):
         return counts + caveat
-    if max(times["after"]) < min(times["before"]):
-        return f"{counts} Every after run was faster than every before run.{caveat}"
-    if max(times["before"]) < min(times["after"]):
-        return f"{counts} Every after run was slower than every before run.{caveat}"
-    return f"{counts} The time ranges overlap, so the time difference could be noise.{caveat}"
+    found = []
+    for s in others:
+        b, o = side_name(base), side_name(s)
+        if max(times[s]) < min(times[base]):
+            found.append(f"Every {o} run was faster than every {b} run.")
+        elif max(times[base]) < min(times[s]):
+            found.append(f"Every {o} run was slower than every {b} run.")
+        elif len(others) == 1:
+            found.append("The time ranges overlap, so the time difference could be noise.")
+        else:
+            found.append(f"The {o} and {b} time ranges overlap, so that time difference could be noise.")
+    return f"{counts} {' '.join(found)}{caveat}"

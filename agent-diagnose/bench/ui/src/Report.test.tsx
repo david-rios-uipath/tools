@@ -10,9 +10,33 @@ function noAfterRuns(): ComparisonResponse {
   copy.comparison.runs_state = copy.comparison.runs_state.map((r) => (r.side === "after" ? { ...r, status: "failed" } : r));
   copy.report.completed.after = 0;
   copy.report.trust = "5 of 5 before runs and 0 of 5 after runs completed. The after side has no completed runs, so there is nothing to compare yet.";
-  copy.report.headline = copy.report.headline.map((h) => ({ ...h, after: null, change: null }));
+  copy.report.headline = copy.report.headline.map((h) => ({ ...h, values: { ...h.values, after: null }, changes: { after: null } }));
   return copy;
 }
+
+// The fixture's after side copied as a third version.
+function threeSides(): ComparisonResponse {
+  const copy = structuredClone(data);
+  const c = copy.comparison, r = copy.report;
+  c.sides.c = c.sides.after;
+  c.runs_state.push(...c.runs_state.filter((x) => x.side === "after").map((x) => ({ ...x, side: "c" })));
+  r.sides = [...r.sides, "c"];
+  r.headline.forEach((h) => { h.values.c = h.values.after; h.ranges.c = h.ranges.after; if ("after" in h.changes) h.changes.c = h.changes.after; });
+  r.by_command.forEach((b) => { b.calls.c = b.calls.after; b.seconds.c = b.seconds.after; });
+  r.time_split.c = r.time_split.after;
+  r.completed.c = r.completed.after;
+  r.timelines.c = r.timelines.after;
+  return copy;
+}
+
+it("compares three versions, each against the first", () => {
+  render(<Report data={threeSides()} />);
+  expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent(/After used 44% fewer uip calls.* than Before; C used 44% fewer uip calls/);
+  expect(screen.getByRole("row", { name: /^uip calls/ })).toHaveTextContent("uip calls" + "25" + "24 to 30" + "14-44% less13 to 15".repeat(2));
+  expect(screen.getByRole("columnheader", { name: "Before (baseline)" })).toBeInTheDocument();
+  expect(screen.getByTestId("by-command").querySelectorAll("thead th")).toHaveLength(4);
+  expect(screen.getAllByRole("row", { name: /^(before|after|c) \d+ (passed|failed)/i })).toHaveLength(15);
+});
 
 function withPrompt(prompt: string): ComparisonResponse {
   const copy = structuredClone(data);
@@ -43,7 +67,7 @@ it("marks each change as less or more, colored by whether that is an improvement
   const calls = screen.getByRole("row", { name: /^uip calls/ });
   expect(calls).toHaveTextContent("-44% less");
   const worse = structuredClone(data);
-  worse.report.headline[0].change = "+12%";
+  worse.report.headline[0].changes.after = "+12%";
   render(<Report data={worse} />);
   expect(screen.getAllByRole("row", { name: /^uip calls/ })[1]).toHaveTextContent("+12% more");
 });

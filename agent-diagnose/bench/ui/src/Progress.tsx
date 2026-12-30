@@ -1,21 +1,21 @@
 import { Alert, AlertDescription, Badge, Button, Card, CardContent, CardHeader, CardTitle, Spinner } from "@uipath/apollo-wind";
 import { useEffect, useState } from "react";
-import { api, fileUrl, seconds, type BuildTail, type Comparison, type Phase, type Run } from "./api";
+import { api, fileUrl, sideName, sidesOf, type BuildTail, type Comparison, type Phase, type Run, type Side } from "./api";
 import { StatusBadge } from "./StatusBadge";
 
 const STEPS: [Phase["name"], string][] = [
-  ["build", "Build both setups"],
+  ["build", "Build each setup"],
   ["sign_in", "Sign in the test account"],
   ["runs", "Run the agents"],
 ];
-const SIDES = ["before", "after"] as const;
+const COLUMNS = { 2: "md:grid-cols-2", 3: "md:grid-cols-3" } as Record<number, string>;
 
 export function clock(s: number) {
   const m = Math.floor(s / 60);
   return m ? `${m} min ${Math.round(s % 60)} s` : s < 10 ? `${s.toFixed(1)} s` : `${Math.round(s)} s`;
 }
 
-function Steps({ phases, now, tail }: { phases: Phase[]; now: number; tail: BuildTail }) {
+function Steps({ phases, now, tail, sides }: { phases: Phase[]; now: number; tail: BuildTail; sides: Side[] }) {
   return (
     <ol className="flex flex-col gap-2 sm:flex-row sm:gap-6">
       {STEPS.map(([name, label]) => {
@@ -28,8 +28,8 @@ function Steps({ phases, now, tail }: { phases: Phase[]; now: number; tail: Buil
               <span className={state === "waiting" ? "text-muted-foreground" : "font-medium"}>{label}</span>
               {p && <span className="text-muted-foreground">{clock((p.ended ?? now) - p.started)}</span>}
             </div>
-            {name === "build" && state === "active" && SIDES.map((s) => tail[s] && (
-              <div key={s} className="max-w-md truncate font-mono text-xs text-muted-foreground">{s}: {tail[s]}</div>
+            {name === "build" && state === "active" && sides.map((s) => tail[s] && (
+              <div key={s} className="max-w-md truncate font-mono text-xs text-muted-foreground">{sideName(s)}: {tail[s]}</div>
             ))}
           </li>
         );
@@ -53,7 +53,7 @@ function RunRow({ id, run, now, tick }: { id: string; run: Run; now: number; tic
       {run.reason && <div className="text-xs text-muted-foreground">{run.reason}</div>}
       {run.status === "running" && (
         <a href={live} target="_blank" rel="noreferrer" title="Open the live view full size">
-          <img className="w-full max-w-md rounded border" src={live} alt={`Live view of ${run.side} run ${run.n}`}
+          <img className="w-full max-w-md rounded border" src={live} alt={`Live view of ${sideName(run.side)} run ${run.n}`}
             onError={(e) => { e.currentTarget.style.visibility = "hidden"; }}
             onLoad={(e) => { e.currentTarget.style.visibility = "visible"; }} />
         </a>
@@ -70,14 +70,15 @@ export function Progress({ comparison: c, buildTail }: { comparison: Comparison;
     return () => clearInterval(timer);
   }, []);
   const tick = Math.floor(now / 5); // live screenshots refresh every 5 s
+  const sides = sidesOf(c);
 
   const total = c.runs_state.length;
   const finished = c.runs_state.filter((r) => r.ended);
   const done = c.runs_state.filter((r) => !["queued", "running"].includes(r.status)).length;
   const started = new Date(c.created).getTime() / 1000;
-  // Both sides run at once, so what is left is the slower side's remaining runs at the average run length.
+  // All sides run at once, so what is left is the slowest side's remaining runs at the average run length.
   const average = finished.length ? finished.reduce((t, r) => t + (r.ended! - r.started!), 0) / finished.length : null;
-  const left = average && Math.max(...SIDES.map((s) => c.runs_state.filter((r) => r.side === s && !r.ended).length)) * average;
+  const left = average && Math.max(...sides.map((s) => c.runs_state.filter((r) => r.side === s && !r.ended).length)) * average;
 
   async function stop() {
     try {
@@ -102,14 +103,14 @@ export function Progress({ comparison: c, buildTail }: { comparison: Comparison;
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
-        <Steps phases={c.phases ?? []} now={now} tail={buildTail} />
-        <div className="grid gap-4 md:grid-cols-2">
-          {SIDES.map((side) => {
+        <Steps phases={c.phases ?? []} now={now} tail={buildTail} sides={sides} />
+        <div className={`grid gap-4 ${COLUMNS[sides.length] ?? ""}`}>
+          {sides.map((side) => {
             const pins = c.sides[side].resolved ?? c.sides[side];
             return (
               <section key={side} className="flex flex-col rounded-lg border p-4">
                 <div className="flex items-center gap-2">
-                  <h3 className="font-medium capitalize">{side}</h3>
+                  <h3 className="font-medium">{sideName(side)}</h3>
                   <Badge variant="secondary">CLI {pins.cli}</Badge>
                 </div>
                 <p className="mb-2 text-xs text-muted-foreground">

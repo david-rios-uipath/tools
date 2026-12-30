@@ -3,12 +3,13 @@ import userEvent from "@testing-library/user-event";
 import { Flags } from "./Flags";
 
 const rows = [
-  { key: "canvas.agent-diff.enabled", before: "false", after: "true", differs: true },
-  { key: "canvas.zoom", before: "1", after: "1", differs: false },
+  { key: "canvas.agent-diff.enabled", values: { a: "false", b: "true", c: "true" }, differs: true },
+  { key: "canvas.zoom", values: { a: "1", b: "1", c: "1" }, differs: false },
 ];
 
 it("shows the flags that differ first, and all of them on request", async () => {
-  render(<Flags rows={rows} />);
+  render(<Flags rows={rows} sides={["a", "b", "c"]} />);
+  expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Flag", "A", "B", "C"]);
   expect(screen.getByText("canvas.agent-diff.enabled")).toBeInTheDocument();
   expect(screen.queryByText("canvas.zoom")).toBeNull();
   await userEvent.click(screen.getByRole("radio", { name: /All \(2\)/ }));
@@ -16,6 +17,6 @@ it("shows the flags that differ first, and all of them on request", async () => 
 });
 
 it("says when the runs saved no flags", () => {
-  render(<Flags rows={[]} />);
+  render(<Flags rows={[]} sides={["a", "b"]} />);
   expect(screen.getByText(/No feature flags were recorded/)).toBeInTheDocument();
 });
