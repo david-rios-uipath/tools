@@ -3,7 +3,7 @@ from dataclasses import replace
 
 from bench.sides import GITHUB, Side, image_tag, parse_side
 
-LATEST = {"@uipath/maestro-builder-sdk": "6.141.13", "@anthropic-ai/claude-code": "2.1.358"}
+LATEST = {"@uipath/maestro-builder-sdk@latest": "6.141.13", "@anthropic-ai/claude-code@latest": "2.1.358"}
 
 
 def npm(spec, field, registry=None):

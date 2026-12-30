@@ -32,7 +32,7 @@ ROUTES = {
     "delete": re.compile(rf"^/api/comparisons/{COMPARISON}/delete-automations$"),
     "file": re.compile(rf"^/files/{COMPARISON}/([a-z]+)-(\d{{1,2}})/([a-z]+\.[a-z]+)$"),
 }
-NO_UI = b"The UI is not built yet. Run: cd bench/ui && npm ci && npm run build"
+NO_UI = b"The UI is not built yet. Run: cd bench/ui && bun install --frozen-lockfile && bun run build"
 
 
 def _cached(fn, seconds):

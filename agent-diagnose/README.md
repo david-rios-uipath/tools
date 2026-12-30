@@ -20,7 +20,7 @@ The reader discovers Claude Code and Codex JSONL sessions created in bridge work
 
 ## Record a new session
 
-Use Node.js 22+, npm, and an installed `uip` with `bridge connect --port` support on macOS or Linux. Install the local relay dependency once with `npm ci`. Copy the pairing code from Automate and launch the bridge through the tool.
+Use Node.js 22+, bun, and an installed `uip` with `bridge connect --port` support on macOS or Linux. Install the local relay dependency once with `bun install --frozen-lockfile`. Copy the pairing code from Automate and launch the bridge through the tool.
 
 ```sh
 python3 diagnose.py record <pairing-code> --agent claude
@@ -44,9 +44,9 @@ This starts the checkout's existing Vite configuration and adds observation poin
 One-time setup:
 
 ```sh
-podman machine init agent-bench --cpus 8 --memory 16384 --disk-size 10 -v ""
+podman machine init agent-bench --cpus 8 --memory 16384 --disk-size 20 -v ""
 claude setup-token   # save the token, alone, to ~/.config/agent-bench/claude-token (chmod 600)
-(cd bench/ui && npm ci && npm run build)
+(cd bench/ui && bun install --frozen-lockfile && bun run build)
 ```
 
 The runs use the shared Flow e2e test account. Its password is read from `PLAYWRIGHT_PASSWORD` in `~/code/flow-workbench2/.env`; set `AGENT_BENCH_ENV_FILE` to use another file.
@@ -76,7 +76,7 @@ Comparisons are kept in `~/.local/state/agent-diagnose/bench/`. The automations 
 
 ```sh
 python3 -m unittest discover
-(cd bench/ui && npm test)
+(cd bench/ui && bun run test)
 FLOW_WORKBENCH_ROOT=~/code/flow-workbench2 node --test *.test.mjs
 node smoke_bridge.mjs
 ```

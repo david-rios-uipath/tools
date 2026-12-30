@@ -16,6 +16,17 @@ it("shows the flags that differ first, and all of them on request", async () => 
   expect(screen.getByText("canvas.zoom")).toBeInTheDocument();
 });
 
+it("filters the flags by name or value", async () => {
+  render(<Flags rows={rows} sides={["a", "b", "c"]} />);
+  await userEvent.click(screen.getByRole("radio", { name: /All \(2\)/ }));
+  await userEvent.type(screen.getByRole("searchbox", { name: "Search flags" }), "ZOOM");
+  expect(screen.getByText("canvas.zoom")).toBeInTheDocument();
+  expect(screen.queryByText("canvas.agent-diff.enabled")).toBeNull();
+  await userEvent.clear(screen.getByRole("searchbox"));
+  await userEvent.type(screen.getByRole("searchbox"), "nothing");
+  expect(screen.getByText(/No flag matches/)).toBeInTheDocument();
+});
+
 it("says when the runs saved no flags", () => {
   render(<Flags rows={[]} sides={["a", "b"]} />);
   expect(screen.getByText(/No feature flags were recorded/)).toBeInTheDocument();

@@ -10,4 +10,6 @@ theme();
 dark.addEventListener("change", theme);
 
 // Without a valid key the App's own requests show how to get one.
-api.session().catch(() => {}).finally(() => createRoot(document.getElementById("root")!).render(<App />));
+const root = document.getElementById("root");
+if (!root) throw new Error("index.html has no #root element");
+void api.session().catch(() => {}).finally(() => createRoot(root).render(<App />));

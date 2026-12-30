@@ -2,7 +2,7 @@ import { DEFAULT, channel, published, toRequest, versionItems } from "./versions
 import type { Versions } from "./api";
 
 const pkg = { tags: { latest: "1.2.0", preview: "1.3.0-preview.1" }, versions: ["1.3.0-preview.1", "1.2.1", "1.2.0", "1.1.0"] };
-const versions = { cli: pkg, skills: pkg, sdk: pkg, claude: pkg } as Versions;
+const versions: Versions = { cli: pkg, skills: pkg, sdk: pkg, claude: pkg };
 
 it("lists tagged versions first with their tags, then the rest newest first", () => {
   expect(versionItems(versions, "cli").map((i) => i.label)).toEqual(["1.3.0-preview.1 · preview", "1.2.0 · latest", "1.2.1", "1.1.0"]);
@@ -11,7 +11,7 @@ it("lists tagged versions first with their tags, then the rest newest first", ()
 it("puts the default choice first and sends nothing for it", () => {
   const items = versionItems(versions, "skills", "What this CLI installs");
   expect(items[0]).toEqual({ value: DEFAULT, label: "What this CLI installs" });
-  expect(toRequest(items[0].value)).toBe("");
+  expect(toRequest(items[0]?.value ?? "")).toBe("");
   expect(toRequest("1.2.0")).toBe("1.2.0");
 });
 
