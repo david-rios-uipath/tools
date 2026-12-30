@@ -7,13 +7,13 @@ ARG UIP
 ARG SDK
 # Set for dev/alpha/beta builds, which only GitHub Packages has; the npmrc secret holds its token.
 ARG UIP_REGISTRY
+# Only the download sees the token: --ignore-scripts keeps package install scripts from reading it.
 RUN --mount=type=secret,id=npmrc,target=/root/.npmrc \
-    tools="@uipath/cli@$UIP @uipath/maestro-tool@$UIP @uipath/agent-tool@$UIP @uipath/solution-tool@$UIP @uipath/orchestrator-tool@$UIP @uipath/integrationservice-tool@$UIP"; \
-    if [ -n "$UIP_REGISTRY" ]; then \
-      npm i -g --prefix /opt/uip --registry="$UIP_REGISTRY" $tools && npm i -g --prefix /opt/uip @uipath/maestro-builder-sdk@$SDK; \
-    else \
-      npm i -g --prefix /opt/uip $tools @uipath/maestro-builder-sdk@$SDK; \
-    fi
+    npm i -g --prefix /opt/uip --ignore-scripts ${UIP_REGISTRY:+--registry=$UIP_REGISTRY} \
+      @uipath/cli@$UIP @uipath/maestro-tool@$UIP @uipath/agent-tool@$UIP @uipath/solution-tool@$UIP \
+      @uipath/orchestrator-tool@$UIP @uipath/integrationservice-tool@$UIP
+# Then, without the secret: the skipped install scripts, and the SDK from the default registry.
+RUN npm rebuild -g --prefix /opt/uip && npm i -g --prefix /opt/uip @uipath/maestro-builder-sdk@$SDK
 
 FROM base AS claude
 ARG CLAUDE
