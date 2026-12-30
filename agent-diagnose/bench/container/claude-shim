@@ -1,0 +1,5 @@
+#!/bin/sh
+# Started by the bridge as "claude": runs the prompt unattended and exits when the agent is done.
+# run-flow and run-node are blocked: a run's time depends on the alpha runtime, not on the side.
+exec /opt/claude/bin/claude "$@" -p --dangerously-skip-permissions \
+  --disallowedTools mcp__uip__run-flow mcp__uip__run-node --model "$MODEL" < /tmp/prompt.txt > /out/agent.txt 2>&1

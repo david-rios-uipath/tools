@@ -1,0 +1,36 @@
+[
+ {
+  "tool": "replace-node",
+  "args": {
+   "node": "start",
+   "type": "uipath.connector.trigger.uipath-microsoft-outlook365.email-received",
+   "label": "Email received",
+   "connection": {
+    "id": "00000000-0000-4000-8000-00000000c0de",
+    "folderKey": "00000000-0000-4000-8000-00000000f01d"
+   },
+   "inputs": {
+    "eventParameters": {
+     "parentFolderId": "OUTLOOK-INBOX-FOLDER-ID"
+    }
+   }
+  }
+ },
+ {
+  "tool": "add-node",
+  "args": {
+   "type": "core.control.end",
+   "after": {
+    "node": "emailReceived1"
+   },
+   "label": "Done"
+  }
+ },
+ {
+  "tool": "list-issues"
+ },
+ {
+  "tool": "run-flow",
+  "args": {}
+ }
+]

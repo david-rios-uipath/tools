@@ -1,0 +1,868 @@
+{
+ "comparison": {
+  "id": "20261229-120000-ab12",
+  "created": "2026-12-29T12:00:00.000000",
+  "prompt": "Add an inline agent that writes a haiku, then an end node. Test it.",
+  "runs": 5,
+  "model": "claude-sonnet-5-6",
+  "timeout_s": 600,
+  "status": "done",
+  "reason": null,
+  "sides": {
+   "before": {
+    "cli": "1.208.0",
+    "skills": null,
+    "sdk": "6.141.13",
+    "claude": "2.1.358",
+    "tag": "agent-bench:aaa",
+    "resolved": {
+     "cli": "1.208.0",
+     "skills": "1.208.0",
+     "sdk": "6.141.13",
+     "claude": "2.1.358"
+    }
+   },
+   "after": {
+    "cli": "1.209.0-preview.587",
+    "skills": null,
+    "sdk": "6.141.13",
+    "claude": "2.1.358",
+    "tag": "agent-bench:bbb",
+    "resolved": {
+     "cli": "1.209.0-preview.587",
+     "skills": "1.209.0",
+     "sdk": "6.141.13",
+     "claude": "2.1.358"
+    }
+   }
+  },
+  "runs_state": [
+   {
+    "side": "before",
+    "n": 1,
+    "status": "passed",
+    "reason": null,
+    "metrics": {
+     "uip_calls": 25,
+     "agent_s": 131.5,
+     "pair_s": 2.4,
+     "turn_s": 127.5,
+     "tool_s": 59.175000000000004,
+     "other_s": 65.75,
+     "fix_calls": 10,
+     "first_issue_errors": 2,
+     "uip_failed": 1,
+     "status": "passed",
+     "model": "claude-sonnet-5-6",
+     "tokens": {
+      "input": 20,
+      "output": 7000,
+      "cache_read": 90000,
+      "cache_write": 20000
+     },
+     "by_command": {
+      "uip maestro flow check": 3,
+      "uip maestro flow merge": 3,
+      "MCP list-issues": 3,
+      "uip agent init": 1
+     },
+     "timeline": [
+      {
+       "kind": "pair",
+       "start": 0,
+       "end": 2.4
+      },
+      {
+       "kind": "model",
+       "start": 2.4,
+       "end": 20
+      },
+      {
+       "kind": "tool",
+       "start": 20,
+       "end": 50
+      },
+      {
+       "kind": "model",
+       "start": 50,
+       "end": 131.5
+      }
+     ],
+     "time_by_command": {
+      "uip maestro flow check": 9.0,
+      "MCP run-flow": 0,
+      "MCP list-issues": 4.0,
+      "uip agent init": 2.0
+     }
+    },
+    "url": "https://maestro.alpha.uipath.com/automations/b1/edit",
+    "deleted": false
+   },
+   {
+    "side": "before",
+    "n": 2,
+    "status": "passed",
+    "reason": null,
+    "metrics": {
+     "uip_calls": 27,
+     "agent_s": 140.2,
+     "pair_s": 2.4,
+     "turn_s": 136.2,
+     "tool_s": 63.089999999999996,
+     "other_s": 70.1,
+     "fix_calls": 10,
+     "first_issue_errors": 2,
+     "uip_failed": 1,
+     "status": "passed",
+     "model": "claude-sonnet-5-6",
+     "tokens": {
+      "input": 20,
+      "output": 7000,
+      "cache_read": 90000,
+      "cache_write": 20000
+     },
+     "by_command": {
+      "uip maestro flow check": 3,
+      "uip maestro flow merge": 3,
+      "MCP list-issues": 3,
+      "uip agent init": 1
+     },
+     "timeline": [
+      {
+       "kind": "pair",
+       "start": 0,
+       "end": 2.4
+      },
+      {
+       "kind": "model",
+       "start": 2.4,
+       "end": 20
+      },
+      {
+       "kind": "tool",
+       "start": 20,
+       "end": 50
+      },
+      {
+       "kind": "model",
+       "start": 50,
+       "end": 140.2
+      }
+     ],
+     "time_by_command": {
+      "uip maestro flow check": 9.0,
+      "MCP run-flow": 0,
+      "MCP list-issues": 4.0,
+      "uip agent init": 2.0
+     }
+    },
+    "url": "https://maestro.alpha.uipath.com/automations/b2/edit",
+    "deleted": false
+   },
+   {
+    "side": "before",
+    "n": 3,
+    "status": "passed",
+    "reason": null,
+    "metrics": {
+     "uip_calls": 24,
+     "agent_s": 118.0,
+     "pair_s": 2.4,
+     "turn_s": 114.0,
+     "tool_s": 53.1,
+     "other_s": 59.0,
+     "fix_calls": 10,
+     "first_issue_errors": 2,
+     "uip_failed": 1,
+     "status": "passed",
+     "model": "claude-sonnet-5-6",
+     "tokens": {
+      "input": 20,
+      "output": 7000,
+      "cache_read": 90000,
+      "cache_write": 20000
+     },
+     "by_command": {
+      "uip maestro flow check": 3,
+      "uip maestro flow merge": 3,
+      "MCP list-issues": 3,
+      "uip agent init": 1
+     },
+     "timeline": [
+      {
+       "kind": "pair",
+       "start": 0,
+       "end": 2.4
+      },
+      {
+       "kind": "model",
+       "start": 2.4,
+       "end": 20
+      },
+      {
+       "kind": "tool",
+       "start": 20,
+       "end": 50
+      },
+      {
+       "kind": "model",
+       "start": 50,
+       "end": 118.0
+      }
+     ],
+     "time_by_command": {
+      "uip maestro flow check": 9.0,
+      "MCP run-flow": 0,
+      "MCP list-issues": 4.0,
+      "uip agent init": 2.0
+     }
+    },
+    "url": "https://maestro.alpha.uipath.com/automations/b3/edit",
+    "deleted": false
+   },
+   {
+    "side": "before",
+    "n": 4,
+    "status": "passed",
+    "reason": null,
+    "metrics": {
+     "uip_calls": 30,
+     "agent_s": 150.9,
+     "pair_s": 2.4,
+     "turn_s": 146.9,
+     "tool_s": 67.905,
+     "other_s": 75.45,
+     "fix_calls": 10,
+     "first_issue_errors": 2,
+     "uip_failed": 1,
+     "status": "passed",
+     "model": "claude-sonnet-5-6",
+     "tokens": {
+      "input": 20,
+      "output": 7000,
+      "cache_read": 90000,
+      "cache_write": 20000
+     },
+     "by_command": {
+      "uip maestro flow check": 3,
+      "uip maestro flow merge": 3,
+      "MCP list-issues": 3,
+      "uip agent init": 1
+     },
+     "timeline": [
+      {
+       "kind": "pair",
+       "start": 0,
+       "end": 2.4
+      },
+      {
+       "kind": "model",
+       "start": 2.4,
+       "end": 20
+      },
+      {
+       "kind": "tool",
+       "start": 20,
+       "end": 50
+      },
+      {
+       "kind": "model",
+       "start": 50,
+       "end": 150.9
+      }
+     ],
+     "time_by_command": {
+      "uip maestro flow check": 9.0,
+      "MCP run-flow": 0,
+      "MCP list-issues": 4.0,
+      "uip agent init": 2.0
+     }
+    },
+    "url": "https://maestro.alpha.uipath.com/automations/b4/edit",
+    "deleted": false
+   },
+   {
+    "side": "before",
+    "n": 5,
+    "status": "passed",
+    "reason": null,
+    "metrics": {
+     "uip_calls": 25,
+     "agent_s": 126.3,
+     "pair_s": 2.4,
+     "turn_s": 122.3,
+     "tool_s": 56.835,
+     "other_s": 63.15,
+     "fix_calls": 10,
+     "first_issue_errors": 2,
+     "uip_failed": 1,
+     "status": "passed",
+     "model": "claude-sonnet-5-6",
+     "tokens": {
+      "input": 20,
+      "output": 7000,
+      "cache_read": 90000,
+      "cache_write": 20000
+     },
+     "by_command": {
+      "uip maestro flow check": 3,
+      "uip maestro flow merge": 3,
+      "MCP list-issues": 3,
+      "uip agent init": 1
+     },
+     "timeline": [
+      {
+       "kind": "pair",
+       "start": 0,
+       "end": 2.4
+      },
+      {
+       "kind": "model",
+       "start": 2.4,
+       "end": 20
+      },
+      {
+       "kind": "tool",
+       "start": 20,
+       "end": 50
+      },
+      {
+       "kind": "model",
+       "start": 50,
+       "end": 126.3
+      }
+     ],
+     "time_by_command": {
+      "uip maestro flow check": 9.0,
+      "MCP run-flow": 0,
+      "MCP list-issues": 4.0,
+      "uip agent init": 2.0
+     }
+    },
+    "url": "https://maestro.alpha.uipath.com/automations/b5/edit",
+    "deleted": false
+   },
+   {
+    "side": "after",
+    "n": 1,
+    "status": "passed",
+    "reason": null,
+    "metrics": {
+     "uip_calls": 14,
+     "agent_s": 67.3,
+     "pair_s": 2.4,
+     "turn_s": 63.3,
+     "tool_s": 30.285,
+     "other_s": 33.65,
+     "fix_calls": 0,
+     "first_issue_errors": 0,
+     "uip_failed": 1,
+     "status": "passed",
+     "model": "claude-sonnet-5-6",
+     "tokens": {
+      "input": 20,
+      "output": 3700,
+      "cache_read": 90000,
+      "cache_write": 20000
+     },
+     "by_command": {
+      "uip maestro flow check": 3,
+      "uip maestro flow merge": 2,
+      "MCP list-issues": 1,
+      "uip agent init": 1
+     },
+     "timeline": [
+      {
+       "kind": "pair",
+       "start": 0,
+       "end": 2.4
+      },
+      {
+       "kind": "model",
+       "start": 2.4,
+       "end": 20
+      },
+      {
+       "kind": "tool",
+       "start": 20,
+       "end": 50
+      },
+      {
+       "kind": "model",
+       "start": 50,
+       "end": 67.3
+      }
+     ],
+     "time_by_command": {
+      "uip maestro flow check": 3.0,
+      "MCP run-flow": 40.0,
+      "MCP list-issues": 4.0,
+      "uip agent init": 2.0
+     }
+    },
+    "url": "https://maestro.alpha.uipath.com/automations/a1/edit",
+    "deleted": false
+   },
+   {
+    "side": "after",
+    "n": 2,
+    "status": "passed",
+    "reason": null,
+    "metrics": {
+     "uip_calls": 15,
+     "agent_s": 72.0,
+     "pair_s": 2.4,
+     "turn_s": 68.0,
+     "tool_s": 32.4,
+     "other_s": 36.0,
+     "fix_calls": 0,
+     "first_issue_errors": 0,
+     "uip_failed": 1,
+     "status": "passed",
+     "model": "claude-sonnet-5-6",
+     "tokens": {
+      "input": 20,
+      "output": 3700,
+      "cache_read": 90000,
+      "cache_write": 20000
+     },
+     "by_command": {
+      "uip maestro flow check": 3,
+      "uip maestro flow merge": 2,
+      "MCP list-issues": 1,
+      "uip agent init": 1
+     },
+     "timeline": [
+      {
+       "kind": "pair",
+       "start": 0,
+       "end": 2.4
+      },
+      {
+       "kind": "model",
+       "start": 2.4,
+       "end": 20
+      },
+      {
+       "kind": "tool",
+       "start": 20,
+       "end": 50
+      },
+      {
+       "kind": "model",
+       "start": 50,
+       "end": 72.0
+      }
+     ],
+     "time_by_command": {
+      "uip maestro flow check": 3.0,
+      "MCP run-flow": 40.0,
+      "MCP list-issues": 4.0,
+      "uip agent init": 2.0
+     }
+    },
+    "url": "https://maestro.alpha.uipath.com/automations/a2/edit",
+    "deleted": false
+   },
+   {
+    "side": "after",
+    "n": 3,
+    "status": "passed",
+    "reason": null,
+    "metrics": {
+     "uip_calls": 14,
+     "agent_s": 64.8,
+     "pair_s": 2.4,
+     "turn_s": 60.8,
+     "tool_s": 29.16,
+     "other_s": 32.4,
+     "fix_calls": 0,
+     "first_issue_errors": 0,
+     "uip_failed": 1,
+     "status": "passed",
+     "model": "claude-sonnet-5-6",
+     "tokens": {
+      "input": 20,
+      "output": 3700,
+      "cache_read": 90000,
+      "cache_write": 20000
+     },
+     "by_command": {
+      "uip maestro flow check": 3,
+      "uip maestro flow merge": 2,
+      "MCP list-issues": 1,
+      "uip agent init": 1
+     },
+     "timeline": [
+      {
+       "kind": "pair",
+       "start": 0,
+       "end": 2.4
+      },
+      {
+       "kind": "model",
+       "start": 2.4,
+       "end": 20
+      },
+      {
+       "kind": "tool",
+       "start": 20,
+       "end": 50
+      },
+      {
+       "kind": "model",
+       "start": 50,
+       "end": 64.8
+      }
+     ],
+     "time_by_command": {
+      "uip maestro flow check": 3.0,
+      "MCP run-flow": 40.0,
+      "MCP list-issues": 4.0,
+      "uip agent init": 2.0
+     }
+    },
+    "url": "https://maestro.alpha.uipath.com/automations/a3/edit",
+    "deleted": false
+   },
+   {
+    "side": "after",
+    "n": 4,
+    "status": "passed",
+    "reason": null,
+    "metrics": {
+     "uip_calls": 13,
+     "agent_s": 70.1,
+     "pair_s": 2.4,
+     "turn_s": 66.1,
+     "tool_s": 31.544999999999998,
+     "other_s": 35.05,
+     "fix_calls": 0,
+     "first_issue_errors": 0,
+     "uip_failed": 1,
+     "status": "passed",
+     "model": "claude-sonnet-5-6",
+     "tokens": {
+      "input": 20,
+      "output": 3700,
+      "cache_read": 90000,
+      "cache_write": 20000
+     },
+     "by_command": {
+      "uip maestro flow check": 3,
+      "uip maestro flow merge": 2,
+      "MCP list-issues": 1,
+      "uip agent init": 1
+     },
+     "timeline": [
+      {
+       "kind": "pair",
+       "start": 0,
+       "end": 2.4
+      },
+      {
+       "kind": "model",
+       "start": 2.4,
+       "end": 20
+      },
+      {
+       "kind": "tool",
+       "start": 20,
+       "end": 50
+      },
+      {
+       "kind": "model",
+       "start": 50,
+       "end": 70.1
+      }
+     ],
+     "time_by_command": {
+      "uip maestro flow check": 3.0,
+      "MCP run-flow": 40.0,
+      "MCP list-issues": 4.0,
+      "uip agent init": 2.0
+     }
+    },
+    "url": "https://maestro.alpha.uipath.com/automations/a4/edit",
+    "deleted": false
+   },
+   {
+    "side": "after",
+    "n": 5,
+    "status": "failed",
+    "reason": "The agent went past its time limit.",
+    "metrics": {
+     "uip_calls": 16,
+     "agent_s": 75.5,
+     "pair_s": 2.4,
+     "turn_s": 71.5,
+     "tool_s": 33.975,
+     "other_s": 37.75,
+     "fix_calls": 0,
+     "first_issue_errors": 0,
+     "uip_failed": 1,
+     "status": "passed",
+     "model": "claude-sonnet-5-6",
+     "tokens": {
+      "input": 20,
+      "output": 3700,
+      "cache_read": 90000,
+      "cache_write": 20000
+     },
+     "by_command": {
+      "uip maestro flow check": 3,
+      "uip maestro flow merge": 2,
+      "MCP list-issues": 1,
+      "uip agent init": 1
+     },
+     "timeline": [
+      {
+       "kind": "pair",
+       "start": 0,
+       "end": 2.4
+      },
+      {
+       "kind": "model",
+       "start": 2.4,
+       "end": 20
+      },
+      {
+       "kind": "tool",
+       "start": 20,
+       "end": 50
+      },
+      {
+       "kind": "model",
+       "start": 50,
+       "end": 75.5
+      }
+     ],
+     "time_by_command": {
+      "uip maestro flow check": 3.0,
+      "MCP run-flow": 40.0,
+      "MCP list-issues": 4.0,
+      "uip agent init": 2.0
+     }
+    },
+    "url": "https://maestro.alpha.uipath.com/automations/a5/edit",
+    "deleted": false
+   }
+  ]
+ },
+ "report": {
+  "sides": [
+   "before",
+   "after"
+  ],
+  "timelines": {
+   "before": {
+    "n": 1,
+    "segments": [
+     {
+      "kind": "pair",
+      "start": 0,
+      "end": 2.4
+     },
+     {
+      "kind": "model",
+      "start": 2.4,
+      "end": 20
+     },
+     {
+      "kind": "tool",
+      "start": 20,
+      "end": 50
+     },
+     {
+      "kind": "model",
+      "start": 50,
+      "end": 131.5
+     }
+    ]
+   },
+   "after": {
+    "n": 1,
+    "segments": [
+     {
+      "kind": "pair",
+      "start": 0,
+      "end": 2.4
+     },
+     {
+      "kind": "model",
+      "start": 2.4,
+      "end": 20
+     },
+     {
+      "kind": "tool",
+      "start": 20,
+      "end": 50
+     },
+     {
+      "kind": "model",
+      "start": 50,
+      "end": 67.3
+     }
+    ]
+   }
+  },
+  "headline": [
+   {
+    "measure": "uip calls",
+    "values": {
+     "before": 25,
+     "after": 14
+    },
+    "ranges": {
+     "before": "24 to 30",
+     "after": "13 to 15"
+    },
+    "changes": {
+     "after": "-44%"
+    }
+   },
+   {
+    "measure": "Fix calls",
+    "values": {
+     "before": 10,
+     "after": 0
+    },
+    "ranges": {
+     "before": "10 to 10",
+     "after": "0 to 0"
+    },
+    "changes": {
+     "after": "-10"
+    }
+   },
+   {
+    "measure": "Errors in the first Issues check",
+    "values": {
+     "before": 2,
+     "after": 0
+    },
+    "ranges": {
+     "before": "2 to 2",
+     "after": "0 to 0"
+    },
+    "changes": {
+     "after": "-2"
+    }
+   },
+   {
+    "measure": "Agent time",
+    "values": {
+     "before": 131.5,
+     "after": 68.7
+    },
+    "ranges": {
+     "before": "118 to 150.9",
+     "after": "64.8 to 72"
+    },
+    "changes": {
+     "after": "-48%"
+    }
+   },
+   {
+    "measure": "Tokens (output)",
+    "values": {
+     "before": 7000,
+     "after": 3700
+    },
+    "ranges": {
+     "before": "7000 to 7000",
+     "after": "3700 to 3700"
+    },
+    "changes": {
+     "after": "-47%"
+    }
+   },
+   {
+    "measure": "Runs passed",
+    "changes": {},
+    "ranges": {
+     "before": null,
+     "after": null
+    },
+    "values": {
+     "before": "5 of 5",
+     "after": "4 of 5"
+    }
+   }
+  ],
+  "by_command": [
+   {
+    "command": "MCP list-issues",
+    "calls": {
+     "before": 3,
+     "after": 1
+    },
+    "seconds": {
+     "before": 4,
+     "after": 4
+    }
+   },
+   {
+    "command": "uip maestro flow check",
+    "calls": {
+     "before": 3,
+     "after": 3
+    },
+    "seconds": {
+     "before": 9,
+     "after": 3
+    }
+   },
+   {
+    "command": "uip maestro flow merge",
+    "calls": {
+     "before": 3,
+     "after": 2
+    },
+    "seconds": {
+     "before": 0,
+     "after": 0
+    }
+   },
+   {
+    "command": "uip agent init",
+    "calls": {
+     "before": 1,
+     "after": 1
+    },
+    "seconds": {
+     "before": 2,
+     "after": 2
+    }
+   },
+   {
+    "command": "MCP run-flow",
+    "calls": {
+     "before": 0,
+     "after": 0
+    },
+    "seconds": {
+     "before": 0,
+     "after": 40
+    }
+   }
+  ],
+  "time_split": {
+   "before": {
+    "tool_s": 59.2,
+    "other_s": 65.8,
+    "pair_s": 2.4
+   },
+   "after": {
+    "tool_s": 30.9,
+    "other_s": 34.3,
+    "pair_s": 2.4
+   }
+  },
+  "completed": {
+   "before": 5,
+   "after": 4
+  },
+  "trust": "5 of 5 before runs and 4 of 5 after runs completed. Every after run was faster than every before run. Medians use only completed runs, and the sides failed a different number of times: check Runs passed."
+ }
+}

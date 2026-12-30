@@ -1,0 +1,126 @@
+[
+ {
+  "tool": "get-node-type",
+  "args": {
+   "type": "uipath.connector.trigger.uipath-microsoft-outlook365.email-received"
+  }
+ },
+ {
+  "tool": "replace-node",
+  "args": {
+   "node": "start",
+   "type": "uipath.connector.trigger.uipath-microsoft-outlook365.email-received",
+   "label": "Email received",
+   "connection": {
+    "id": "00000000-0000-4000-8000-00000000c0de",
+    "folderKey": "00000000-0000-4000-8000-00000000f01d"
+   },
+   "inputs": {
+    "detail": {
+     "connector": "uipath-microsoft-outlook365",
+     "connectionId": "00000000-0000-4000-8000-00000000c0de",
+     "connectionResourceId": "00000000-0000-4000-8000-00000000c0de",
+     "connectionFolderKey": "00000000-0000-4000-8000-00000000f01d",
+     "eventParameters": {
+      "parentFolderId": "OUTLOOK-INBOX-FOLDER-ID"
+     },
+     "objectName": "Message",
+     "eventType": "EMAIL_RECEIVED",
+     "eventMode": "polling",
+     "filterExpression": "parentFolderId == 'OUTLOOK-INBOX-FOLDER-ID'",
+     "configuration": "=jsonString:{\"essentialConfiguration\":{\"instanceParameters\":{\"connectorKey\":\"uipath-microsoft-outlook365\",\"objectName\":\"Message\",\"activityType\":\"CuratedTrigger\",\"version\":\"1.0.0\",\"eventOperation\":\"EMAIL_RECEIVED\",\"eventMode\":\"polling\",\"supportsStreaming\":false},\"objectName\":\"Message\",\"packageVersion\":\"1.0.0\",\"connectorVersion\":null,\"executionType\":null,\"httpMethod\":null,\"path\":null,\"filter\":null}}",
+     "uiPathActivityTypeId": "d76ca053-6e7e-3472-b98c-3094b802d83c",
+     "bindings": [
+      {
+       "resource": "Property",
+       "key": "EMAIL_RECEIVED",
+       "value": {
+        "parentFolderId": {
+         "defaultValue": "OUTLOOK-INBOX-FOLDER-ID",
+         "isExpression": false
+        }
+       },
+       "activityDisplayName": "connector-activity",
+       "metadata": {
+        "ActivityName": "connector-activity",
+        "BindingsVersion": "2.2",
+        "ObjectName": "Message",
+        "Operation": "EMAIL_RECEIVED",
+        "ParentResourceKey": "EventTrigger.00000000-0000-4000-8000-00000000c0de",
+        "TriggerCreateParameters": "parentFolderId",
+        "DebugQueryParameters": "parentFolderId"
+       }
+      }
+     ],
+     "errorState": {
+      "issues": []
+     }
+    }
+   }
+  }
+ },
+ {
+  "tool": "add-node",
+  "args": {
+   "type": "core.control.end",
+   "after": {
+    "node": "emailReceived1"
+   },
+   "label": "Done"
+  }
+ },
+ {
+  "tool": "list-issues"
+ },
+ {
+  "tool": "run-flow",
+  "args": {}
+ },
+ {
+  "tool": "add-node",
+  "args": {
+   "type": "uipath.connector.uipath-microsoft-outlook365.reply-to-email",
+   "after": {
+    "node": "emailReceived1"
+   },
+   "label": "Send reply",
+   "connection": {
+    "id": "00000000-0000-4000-8000-00000000c0de",
+    "folderKey": "00000000-0000-4000-8000-00000000f01d"
+   },
+   "inputs": {
+    "detail": {
+     "connector": "uipath-microsoft-outlook365",
+     "method": "POST",
+     "endpoint": "/ReplyToEmailV2",
+     "objectName": "ReplyToEmail",
+     "inputMetadata": {},
+     "errorState": {
+      "hasError": false
+     },
+     "telemetryData": {
+      "connectorKey": "uipath-microsoft-outlook365",
+      "connectorName": "Microsoft Outlook 365"
+     },
+     "configuration": "=jsonString:{\"essentialConfiguration\":{\"customFieldsRequestDetails\":null,\"executionType\":null,\"operation\":\"create\",\"packageVersion\":\"1.0.0\",\"connectorVersion\":null,\"unifiedTypesCompatible\":true,\"savedFilterTrees\":null,\"objectName\":\"ReplyToEmail\",\"httpMethod\":\"POST\",\"instanceParameters\":{\"connectorKey\":\"uipath-microsoft-outlook365\",\"objectName\":\"ReplyToEmail\",\"httpMethod\":\"POST\",\"activityType\":\"Curated\",\"version\":\"1.0.0\",\"supportsStreaming\":false,\"subType\":\"standard\"},\"path\":\"/ReplyToEmailV2\"}}",
+     "uiPathActivityTypeId": "da9976dd-3d71-35b4-bb8c-509419cb46eb",
+     "connectionId": "00000000-0000-4000-8000-00000000c0de",
+     "connectionResourceId": "00000000-0000-4000-8000-00000000c0de",
+     "connectionFolderKey": "00000000-0000-4000-8000-00000000f01d",
+     "bodyParameters": {
+      "comment": "Test reply"
+     },
+     "queryParameters": {
+      "id": "=js:$vars.emailReceived1.output.id"
+     }
+    }
+   }
+  }
+ },
+ {
+  "wait_ms": 3000
+ },
+ {
+  "tool": "list-issues"
+ }
+]
